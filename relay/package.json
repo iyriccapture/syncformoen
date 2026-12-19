@@ -1,0 +1,19 @@
+{
+  "name": "syncformoen-relay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev -c ../wrangler.toml",
+    "deploy": "wrangler deploy -c ../wrangler.toml",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "vitest run test/e2e.test.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.0"
+  }
+}
