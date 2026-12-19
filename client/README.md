@@ -35,7 +35,7 @@
    載入後應顯示「連動軟體 病人名單」，ID `hjlkdfgmmjgmkofjjeocglalcdojimfa`。
 3. 到掛號系統的名單頁按 F5。工具列圖示出現綠色 ✓ 表示連動軟體已收到今天的名單。
 
-和 ClinicOffline 的擴充功能可以同時裝，互不影響。名單只在記憶體，不存檔，隔天自動清空。
+和 ClinicOffline 的擴充功能可以同時裝，互不影響。不用設定掛號系統的網址：每間診所的樂晴 IP 不同，擴充功能只在診所內網（192.168.x、10.x、172.16–31.x）有 `main_tb_register` 名單表格的頁面動作，外面的網站一律不碰。名單只在記憶體，不存檔，隔天自動清空。
 擴充功能原始碼在 [`extension/syncformoen-roster`](../extension/syncformoen-roster)。
 
 ## 資料放在哪裡

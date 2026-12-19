@@ -67,6 +67,9 @@ function send(payload) {
 
 chrome.runtime.onMessage.addListener(function (message, sender) {
   if (!message || !sender || !sender.tab || sender.id !== chrome.runtime.id) return;
+  var host = '';
+  try { host = new URL(sender.url || sender.tab.url || '').hostname; } catch (e) { return; }
+  if (!SyncForMoenRoster.isPrivateHost(host)) return;
   if (message.kind === 'rosterList' && message.payload && message.payload.v === 1 && Array.isArray(message.payload.rows)) {
     var payload = { v: 1, date: message.payload.date, rows: message.payload.rows };
     if (new TextEncoder().encode(JSON.stringify(payload)).length > MAX_BYTES) { setStatus('tooLarge'); return; }

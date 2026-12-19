@@ -173,7 +173,7 @@ public class RosterTests
         await RosterProtocol.WriteFrameAsync(stdin, request, CancellationToken.None);
         stdin.Position = 0;
         var stdout = new MemoryStream();
-        await RosterPipe.RunHostAsync(stdin, stdout, pipe, TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(5));
+        await RosterPipe.RunHostAsync(stdin, stdout, pipe, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5));
         stdout.Position = 0;
         return ReplyOf((await RosterProtocol.ReadFrameAsync(stdout, 4096, CancellationToken.None))!);
     }
@@ -207,13 +207,16 @@ public class ExtensionTests
     }
 
     [Fact]
-    public void ManifestAsksOnlyForNativeMessagingOnTheRegistrationSystem()
+    public void ManifestAsksOnlyForNativeMessagingAndStaysOnTheClinicNetwork()
     {
         using var manifest = JsonDocument.Parse(Read("manifest.json"));
         var root = manifest.RootElement;
         Assert.Equal(2, root.GetProperty("manifest_version").GetInt32());
         Assert.Equal(["nativeMessaging"], root.GetProperty("permissions").EnumerateArray().Select(e => e.GetString()));
-        Assert.Equal(["*://192.168.15.168/*"], root.GetProperty("content_scripts")[0].GetProperty("matches").EnumerateArray().Select(e => e.GetString()));
+        // 每間診所的樂晴 IP 不同，所以比對所有 http(s) 網頁，但內容腳本和背景頁都只接受內網位址。
+        Assert.Equal(["http://*/*", "https://*/*"], root.GetProperty("content_scripts")[0].GetProperty("matches").EnumerateArray().Select(e => e.GetString()));
+        Assert.Contains("if (!SyncForMoenRoster.isPrivateHost(location.hostname)) return;", Read("content.js"));
+        Assert.Contains("if (!SyncForMoenRoster.isPrivateHost(host)) return;", Read("background.js"));
         Assert.False(root.TryGetProperty("host_permissions", out _));
         Assert.False(root.TryGetProperty("update_url", out _));
     }

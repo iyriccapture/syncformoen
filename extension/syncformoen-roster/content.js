@@ -1,4 +1,4 @@
-// Content script on the registration system (192.168.15.168). It reads today's rows of
+// Content script on the registration system (樂晴, on the clinic's LAN; each clinic has its own address). It reads today's rows of
 // #main_tb_register, keeping only name, 病編, birthday, doctor, the row date and its scheduled time, and hands them
 // to the background page, which alone talks to 連動軟體. Nothing is stored; other attributes of
 // the row (the phone among them) are never read. Adapted from the ClinicOffline Cent extension.
@@ -6,6 +6,8 @@
 (function () {
   'use strict';
   if (window.__syncForMoenRosterStarted) return;
+  // Only the clinic's own registration system on the local network; any other site is left alone.
+  if (!SyncForMoenRoster.isPrivateHost(location.hostname)) return;
   window.__syncForMoenRosterStarted = true;
 
   var TBODY_ID = 'main_tb_register';

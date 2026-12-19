@@ -1,6 +1,6 @@
 # 連動軟體 病人名單（Cent 擴充功能）
 
-改寫自 ClinicOffline 的 Cent 擴充功能（交接包 v0.9.54）。讀樂晴掛號系統（`192.168.15.168`）
+改寫自 ClinicOffline 的 Cent 擴充功能（交接包 v0.9.54）。讀樂晴掛號系統（各診所內網位址不同，只在 192.168.x、10.x、172.16–31.x、localhost 動作）
 `tbody#main_tb_register` 今天的列，只取 `data-cusname`、`data-cusno`、`data-cusbirthday`、`data-doctor`、`data-ddate`，
 和看診時間那一格 `td[data-name="sch_time"]` 的文字（例如 `13:30 30`：13:30、30 分鐘），
 經 Native Messaging（主機 `tw.syncformoen.roster`，就是 `SyncForMoen.exe` 本身）和具名管道交給執行中的連動軟體，做「病人姓名」的選單。

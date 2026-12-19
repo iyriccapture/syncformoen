@@ -36,6 +36,17 @@ var SyncForMoenRoster = (function () {
     return { time: pad2(+m[1]) + ':' + m[2], minutes: minutes && minutes <= 600 ? minutes : null };
   }
 
+  // Each clinic runs 樂晴 on its own LAN address, so the extension is not tied to one IP: it only works on
+  // private-network hosts (10.x, 172.16-31.x, 192.168.x, localhost) and never on an internet site.
+  function isPrivateHost(host) {
+    if (host === 'localhost') return true;
+    var m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(typeof host === 'string' ? host : '');
+    if (!m) return false;
+    var a = +m[1], b = +m[2];
+    if (+m[1] > 255 || +m[2] > 255 || +m[3] > 255 || +m[4] > 255) return false;
+    return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+  }
+
   // Returns {status, rows, count, other, undated}:
   //   'empty'      no patient rows;
   //   'unreadable' patient-like rows exist but none has a readable data-ddate;
@@ -67,5 +78,5 @@ var SyncForMoenRoster = (function () {
     return { status: status, rows: status === 'ok' ? rows : [], count: rows.length, other: other, undated: undated };
   }
 
-  return { parseRows: parseRows, parseSchedule: parseSchedule, localToday: localToday, isGregorianDate: isGregorianDate, MAX_ROWS: MAX_ROWS };
+  return { parseRows: parseRows, parseSchedule: parseSchedule, isPrivateHost: isPrivateHost, localToday: localToday, isGregorianDate: isGregorianDate, MAX_ROWS: MAX_ROWS };
 })();
