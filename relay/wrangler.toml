@@ -1,4 +1,4 @@
-name = "syncformoen-relay"
+name = "syncformoen"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 

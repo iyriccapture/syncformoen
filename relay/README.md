@@ -16,7 +16,7 @@ npx wrangler secret put ADMIN_TOKEN # 輸入一組長密碼，之後「建立診
 npx wrangler deploy
 ```
 
-部署完成後綁網域：到 Cloudflare 後台 → Workers & Pages → `syncformoen-relay`
+部署完成後綁網域：到 Cloudflare 後台 → Workers & Pages → `syncformoen`
 → Settings → Domains & Routes → Add → Custom domain，填 `syncformoen.<你的網域>`。
 （也可以在 `wrangler.toml` 取消 `routes` 那幾行的註解，`wrangler deploy` 會自動綁。）
 
