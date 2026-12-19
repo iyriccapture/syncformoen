@@ -28,12 +28,20 @@ var SyncForMoenRoster = (function () {
     return d <= days[mo - 1];
   }
 
+  // "13:30 30" -> {time: '13:30', minutes: 30}. Anything else gives an empty time and null minutes.
+  function parseSchedule(value) {
+    var m = /^\s*(\d{1,2}):(\d{2})(?:\s+(\d{1,3}))?\s*$/.exec(typeof value === 'string' ? value : '');
+    if (!m || +m[1] > 23 || +m[2] > 59) return { time: '', minutes: null };
+    var minutes = m[3] ? +m[3] : null;
+    return { time: pad2(+m[1]) + ':' + m[2], minutes: minutes && minutes <= 600 ? minutes : null };
+  }
+
   // Returns {status, rows, count, other, undated}:
   //   'empty'      no patient rows;
   //   'unreadable' patient-like rows exist but none has a readable data-ddate;
   //   'notToday'   rows exist but none is for today;
   //   'tooMany'    more than 500 rows for today;
-  //   'ok'         rows holds today's rows as {name, no, birthday, doctor}.
+  //   'ok'         rows holds today's rows as {name, no, birthday, doctor, time, minutes}.
   // A row without a name is dropped: the picker cannot show it.
   function parseRows(rowAttrMaps, todayIso) {
     var rows = [], other = 0, undated = 0, seen = 0, today = 0;
@@ -48,7 +56,8 @@ var SyncForMoenRoster = (function () {
       today++;
       var name = text(a.cusname);
       if (!name) continue;
-      rows.push({ name: name, no: text(a.cusno), birthday: text(a.cusbirthday), doctor: text(a.doctor) });
+      var sch = parseSchedule(a.sch);
+      rows.push({ name: name, no: text(a.cusno), birthday: text(a.cusbirthday), doctor: text(a.doctor), time: sch.time, minutes: sch.minutes });
     }
     var status = 'ok';
     if (seen === 0) status = 'empty';
@@ -58,5 +67,5 @@ var SyncForMoenRoster = (function () {
     return { status: status, rows: status === 'ok' ? rows : [], count: rows.length, other: other, undated: undated };
   }
 
-  return { parseRows: parseRows, localToday: localToday, isGregorianDate: isGregorianDate, MAX_ROWS: MAX_ROWS };
+  return { parseRows: parseRows, parseSchedule: parseSchedule, localToday: localToday, isGregorianDate: isGregorianDate, MAX_ROWS: MAX_ROWS };
 })();

@@ -102,10 +102,32 @@ public class RosterTests
         var entries = roster.Entries;
         Assert.Equal(["王小明", "陳美玲"], entries.Select(e => e.Name));
         Assert.Equal([ClinicSession.Morning, ClinicSession.Afternoon], entries.Select(e => e.Session));
-        Assert.Equal("1　李醫師　09:00", entries[0].Detail);
+        Assert.Equal("09:00 掛號　李醫師　1", entries[0].Detail);
         // 隔天的名單重新計時。
         roster.Replace(Today.AddDays(1), [a]);
         Assert.Empty(roster.Entries);
+    }
+
+    [Fact]
+    public void ScheduledTimeDecidesSessionAndOrder()
+    {
+        var now = new DateTimeOffset(new DateTime(2026, 12, 19, 9, 0, 0, DateTimeKind.Local));
+        var roster = new Roster(() => Today, () => now);
+        roster.Replace(Today, [new("晚", "3", "", "李醫師", "18:30", 30), new("午", "2", "", "李醫師", "13:30", 30), new("早", "1", "", "陳醫師", "", null)]);
+        var e = roster.Entries;
+        Assert.Equal(["早", "午", "晚"], e.Select(x => x.Name));
+        Assert.Equal([ClinicSession.Morning, ClinicSession.Afternoon, ClinicSession.Evening], e.Select(x => x.Session));
+        Assert.Equal("13:30（30 分）　李醫師　2", e[1].Detail);
+    }
+
+    [Fact]
+    public void ParsesScheduledTimeAndMinutes()
+    {
+        var json = """{"v":1,"date":"2026-12-19","rows":[{"name":"a","time":"13:30","minutes":30},{"name":"b","time":"9點","minutes":"30"},{"name":"c"}]}"""u8.ToArray();
+        var (_, p) = RosterProtocol.Parse(json, out _)!.Value;
+        Assert.Equal(("13:30", (int?)30), (p[0].Time, p[0].Minutes));
+        Assert.Equal(("", (int?)null), (p[1].Time, p[1].Minutes));
+        Assert.Null(p[2].ScheduledAt);
     }
 
     [Fact]
@@ -212,8 +234,10 @@ public class ExtensionTests
     [Fact]
     public void ContentScriptReadsOnlyWhitelistedAttributes()
     {
-        var allowed = new[] { "data-cusname", "data-cusno", "data-cusbirthday", "data-doctor", "data-ddate" };
+        var allowed = new[] { "data-cusname", "data-cusno", "data-cusbirthday", "data-doctor", "data-ddate", "data-name" };
         var found = Regex.Matches(Read("content.js"), @"data-[a-z]+").Select(m => m.Value).Distinct();
         Assert.All(found, a => Assert.Contains(a, allowed));
+        // data-name 只用來找看診時間那一格。
+        Assert.Equal(["td[data-name=\"sch_time\"]"], Regex.Matches(Read("content.js"), @"td\[data-name=[^\]]+\]").Select(m => m.Value).Distinct());
     }
 }

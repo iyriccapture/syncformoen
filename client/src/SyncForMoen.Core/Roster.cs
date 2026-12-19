@@ -4,8 +4,12 @@ using System.Text;
 namespace SyncForMoen.Core;
 
 /// <summary>掛號系統名單上的一位病人。</summary>
-public sealed record RosterPatient(string Name, string RecordNo, string Birthday, string Doctor)
+public sealed record RosterPatient(string Name, string RecordNo, string Birthday, string Doctor, string Time = "", int? Minutes = null)
 {
+    /// <summary>掛號系統上的看診時間（"13:30"），讀不到時為 null。</summary>
+    public TimeOnly? ScheduledAt =>
+        TimeOnly.TryParseExact(Time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t : null;
+
     /// <summary>選單第二行：病編、生日、醫師。</summary>
     public string Detail => string.Join("　", new[] { RecordNo, BirthdayText, Doctor }.Where(s => s.Length > 0));
 
@@ -16,12 +20,21 @@ public sealed record RosterPatient(string Name, string RecordNo, string Birthday
     public override string ToString() => Name;
 }
 
-/// <summary>名單上的一位病人，加上這台電腦第一次在名單上看到他的時間（約等於掛號時間），用來分早午晚診。</summary>
+/// <summary>
+/// 名單上的一位病人。診次看掛號系統的看診時間；讀不到時，改用這台電腦第一次在名單上看到他的時間。
+/// </summary>
 public sealed record RosterEntry(RosterPatient Patient, DateTimeOffset FirstSeen)
 {
-    public ClinicSession Session => ClinicSessions.Of(FirstSeen);
+    public TimeOnly SortTime => Patient.ScheduledAt ?? TimeOnly.FromDateTime(FirstSeen.ToLocalTime().DateTime);
+    public ClinicSession Session => ClinicSessions.Of(SortTime);
     public string Name => Patient.Name;
-    public string Detail => string.Join("　", new[] { Patient.RecordNo, Patient.Doctor, FirstSeen.ToLocalTime().ToString("HH:mm") }.Where(s => s.Length > 0));
+
+    public string Detail => string.Join("　", new[]
+    {
+        Patient.ScheduledAt is { } t ? t.ToString("HH:mm") + (Patient.Minutes is { } m ? $"（{m} 分）" : "")
+            : FirstSeen.ToLocalTime().ToString("HH:mm") + " 掛號",
+        Patient.Doctor, Patient.RecordNo,
+    }.Where(s => s.Length > 0));
 }
 
 /// <summary>
@@ -70,7 +83,7 @@ public sealed class Roster
         return changed;
     }
 
-    /// <summary>今天名單，依第一次看到的時間排（先掛號的在前）。</summary>
+    /// <summary>今天名單，依看診時間排（沒有看診時間的用第一次看到的時間）。</summary>
     public IReadOnlyList<RosterEntry> Entries
     {
         get
@@ -78,8 +91,8 @@ public sealed class Roster
             lock (_gate)
             {
                 if (_date != _today()) return [];
-                return _patients.Select((p, i) => (p, i)).OrderBy(x => _firstSeen[x.p]).ThenBy(x => x.i)
-                    .Select(x => new RosterEntry(x.p, _firstSeen[x.p])).ToList();
+                return _patients.Select((p, i) => (e: new RosterEntry(p, _firstSeen[p]), i))
+                    .OrderBy(x => x.e.SortTime).ThenBy(x => x.i).Select(x => x.e).ToList();
             }
         }
     }

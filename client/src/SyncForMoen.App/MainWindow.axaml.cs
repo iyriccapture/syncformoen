@@ -242,7 +242,7 @@ public partial class MainWindow : Window
         var doctor = DoctorFilter.SelectedItem as string;
         var q = Roster.Fold(RosterSearch.Text);
         var shown = !isToday ? [] : _rosterEntries
-            .Where(e => InSession(e.FirstSeen))
+            .Where(e => _session is not { } s || e.Session == s)
             .Where(e => doctor is null or AllDoctors || e.Patient.Doctor == doctor)
             .Where(e => q.Length == 0 || Roster.Fold(e.Patient.Name).Contains(q, StringComparison.Ordinal) || Roster.Fold(e.Patient.RecordNo).Contains(q, StringComparison.Ordinal))
             .ToList();

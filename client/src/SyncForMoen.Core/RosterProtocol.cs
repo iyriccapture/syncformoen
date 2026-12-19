@@ -7,7 +7,8 @@ namespace SyncForMoen.Core;
 
 /// <summary>
 /// 擴充功能 → 連動軟體的名單格式，和 Chromium Native Messaging 一樣的訊框：
-/// 4 位元組 little-endian 長度 + UTF-8 JSON。請求：{"v":1,"date":"yyyy-MM-dd","rows":[{"name","no","birthday","doctor"}]}；
+/// 4 位元組 little-endian 長度 + UTF-8 JSON。請求：{"v":1,"date":"yyyy-MM-dd","rows":[{"name","no","birthday","doctor","time","minutes"}]}
+/// （time 是看診時間 "13:30"、minutes 是分鐘數，舊版擴充功能沒有這兩個）；
 /// 回覆：{"status":"accepted|notRunning|rejected","rows":n,"message":"..."}，回覆不含姓名或病編。
 /// </summary>
 public static class RosterProtocol
@@ -73,7 +74,10 @@ public static class RosterProtocol
                 if (r.ValueKind != JsonValueKind.Object) return Fail("名單格式不對", out error);
                 var name = Field(r, "name");
                 if (name.Length == 0) continue;
-                list.Add(new RosterPatient(name, Field(r, "no"), Field(r, "birthday"), Field(r, "doctor")));
+                var time = Field(r, "time");
+                list.Add(new RosterPatient(name, Field(r, "no"), Field(r, "birthday"), Field(r, "doctor"),
+                    TimeOnly.TryParseExact(time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? time : "",
+                    r.TryGetProperty("minutes", out var m) && m.ValueKind == JsonValueKind.Number && m.TryGetInt32(out var mi) && mi is > 0 and <= 600 ? mi : null));
             }
             return (date, list);
         }

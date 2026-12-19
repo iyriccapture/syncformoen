@@ -1,5 +1,5 @@
 // Content script on the registration system (192.168.15.168). It reads today's rows of
-// #main_tb_register, keeping only name, 病編, birthday, doctor and the row date, and hands them
+// #main_tb_register, keeping only name, 病編, birthday, doctor, the row date and its scheduled time, and hands them
 // to the background page, which alone talks to 連動軟體. Nothing is stored; other attributes of
 // the row (the phone among them) are never read. Adapted from the ClinicOffline Cent extension.
 // ES2017 for Chromium 67.
@@ -40,8 +40,13 @@
     clearInterval(acquireTimer);
   }
 
+  // 看診時間：<td data-name="sch_time">13:30 30</td>（時間、分鐘數）。只讀這一格的文字。
+  var SCHEDULE_CELL = 'td[data-name="sch_time"]';
+
   function readRow(tr) {
+    var cell = tr.querySelector(SCHEDULE_CELL);
     return {
+      sch: cell ? cell.textContent : null,
       cusname: tr.getAttribute(ATTRS[0]),
       cusno: tr.getAttribute(ATTRS[1]),
       cusbirthday: tr.getAttribute(ATTRS[2]),
