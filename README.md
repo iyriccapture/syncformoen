@@ -7,6 +7,6 @@
 | 資料夾 | 內容 | 狀態 |
 | --- | --- | --- |
 | `relay/` | Cloudflare 中繼站（Workers＋Durable Objects） | 已完成第一版 |
-| `client/` | Windows 電腦端小程式 | 尚未開始 |
+| `client/` | Windows 電腦端小程式（.NET 10＋Avalonia） | 第一版 |
 
-中繼站的部署與協定見 [relay/README.md](relay/README.md)。
+中繼站的部署與協定見 [relay/README.md](relay/README.md)；電腦端的使用與打包見 [client/README.md](client/README.md)。

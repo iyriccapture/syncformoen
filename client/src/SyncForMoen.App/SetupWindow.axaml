@@ -1,0 +1,39 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SyncForMoen.App.SetupWindow"
+        Title="連動軟體：設定這台電腦" Width="460" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterScreen" Icon="/Assets/icon.ico" Background="#F8FAFC">
+  <StackPanel Margin="24" Spacing="16">
+    <TextBlock Classes="h1" Text="第一次使用，請設定這台電腦" />
+
+    <StackPanel Spacing="6">
+      <RadioButton x:Name="JoinMode" GroupName="mode" IsChecked="True" Content="加入診所（用另一台電腦給的配對碼）" />
+      <RadioButton x:Name="CreateMode" GroupName="mode" Content="建立新診所（整間診所只有第一台要做）" />
+    </StackPanel>
+
+    <StackPanel>
+      <TextBlock Classes="label" Text="這台電腦的名稱" />
+      <TextBox x:Name="DeviceName" PlaceholderText="例如：櫃檯、診間 2、收款" MaxLength="40" />
+    </StackPanel>
+
+    <StackPanel x:Name="JoinPanel">
+      <TextBlock Classes="label" Text="配對碼（8 個字，大小寫都可以）" />
+      <TextBox x:Name="Code" PlaceholderText="ABCD-EF23" FontSize="20" MaxLength="12" />
+    </StackPanel>
+
+    <StackPanel x:Name="CreatePanel" IsVisible="False">
+      <TextBlock Classes="label" Text="管理員密碼（部署中繼站時設定的 ADMIN_TOKEN）" />
+      <TextBox x:Name="AdminToken" PasswordChar="●" />
+    </StackPanel>
+
+    <StackPanel>
+      <TextBlock Classes="label" Text="中繼站網址" />
+      <TextBox x:Name="RelayUrl" PlaceholderText="syncformoen.你的網域" />
+    </StackPanel>
+
+    <TextBlock x:Name="Error" Classes="error" IsVisible="False" />
+    <ProgressBar x:Name="Busy" IsIndeterminate="True" IsVisible="False" />
+    <Button x:Name="Done" Classes="accent" Content="完成設定" HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Center" Padding="0,10" IsDefault="True" />
+  </StackPanel>
+</Window>

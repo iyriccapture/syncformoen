@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SyncForMoen.App/SyncForMoen.App.csproj" />
+    <Project Path="src/SyncForMoen.Core/SyncForMoen.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SyncForMoen.Tests/SyncForMoen.Tests.csproj" />
+  </Folder>
+</Solution>
