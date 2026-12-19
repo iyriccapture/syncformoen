@@ -15,6 +15,8 @@ public partial class App : Application
     private FileLog _log = null!;
     private LocalStore? _store;
     private RelayConnection? _connection;
+    private readonly Roster _roster = new();
+    private RosterPipeServer? _rosterServer;
     private MainWindow? _main;
     private TrayIcon? _tray;
     private bool _exiting;
@@ -65,7 +67,7 @@ public partial class App : Application
         _store.PruneHistory(DateTimeOffset.UtcNow);
 
         _connection = new RelayConnection(config, _store, _log.Write);
-        _main = new MainWindow(config, _store, _connection);
+        _main = new MainWindow(config, _store, _connection, _roster);
         _main.Closing += (_, e) =>
         {
             // 按右上角 X 只是收到右下角，程式繼續在背景收通知。
@@ -83,6 +85,11 @@ public partial class App : Application
             NotificationWindow.Present(n.Notice);
             _main.RefreshHistory();
         });
+
+        _roster.Changed += () => Dispatcher.UIThread.Post(_main.RefreshRoster);
+        RosterHostSetup.Ensure(_log.Write);
+        _rosterServer = new RosterPipeServer(RosterPipe.PipeName(DataDir), _roster);
+        _rosterServer.Start();
 
         SetupTray();
         if (OperatingSystem.IsWindows()) StartupRegistration.EnsureRegistered();
@@ -128,6 +135,7 @@ public partial class App : Application
     {
         _exiting = true;
         _log.Write("app exit");
+        if (_rosterServer is not null) await _rosterServer.DisposeAsync();
         if (_connection is not null) await _connection.DisposeAsync();
         _store?.Dispose();
         _tray?.Dispose();

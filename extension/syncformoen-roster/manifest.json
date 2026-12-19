@@ -1,0 +1,24 @@
+{
+  "manifest_version": 2,
+  "name": "連動軟體 病人名單",
+  "version": "0.1.0",
+  "description": "讀取掛號系統今天的名單（姓名、病編、生日、醫師），只交給這台電腦上的連動軟體做病人選單；不保存、不上網。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAx/0Ox5g8jPJCQfvk0plQRwWxdlpFzMO1BJhTGBkmlIbdhyrzM/HDvbd2gXw/KVSE7H0oI31A5BtN63xPq+KGx5S+ZTe5GRDtac4iHkkL/6M3RJw+luIxnlDa9KWKPUBkjywmvGLKre9MRkmKv2F3dIyqU6j4+gzP0t8ESgxQ7AASAEM8bA9v/xxeKLclu4B1HRotLiX9PomU8OdZnOaRJcNI+L8WsEC0bx2unR/oOkIsTfIsBC72MCx9yo2m4BnMd1TUY4njcw+uuNuWUS37qRo+0ZLfPBz0CfMwweQ6+d8fK6hyO9Yh3jbJLDyC03d0LJxV9XEpsJ12hOtQjguPTQIDAQAB",
+  "permissions": ["nativeMessaging"],
+  "background": {
+    "scripts": ["background.js"],
+    "persistent": true
+  },
+  "browser_action": {
+    "default_title": "連動軟體 病人名單",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://192.168.15.168/*"],
+      "js": ["parse.js", "content.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}

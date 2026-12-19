@@ -11,18 +11,30 @@ public partial class MainWindow : Window
     private readonly DeviceConfig _config;
     private readonly LocalStore _store;
     private readonly RelayConnection _connection;
+    private readonly Roster _roster;
     private ConnectionState _state = ConnectionState.Connecting;
 
     // 設計工具用
-    public MainWindow() : this(null!, null!, null!) { }
+    public MainWindow() : this(null!, null!, null!, null!) { }
 
-    public MainWindow(DeviceConfig config, LocalStore store, RelayConnection connection)
+    public MainWindow(DeviceConfig config, LocalStore store, RelayConnection connection, Roster roster)
     {
         InitializeComponent();
         _config = config;
         _store = store;
         _connection = connection;
+        _roster = roster;
         if (config is null) return;
+
+        PatientName.ItemFilter = (query, item) => item is RosterPatient p &&
+            (Roster.Fold(p.Name).Contains(Roster.Fold(query), StringComparison.Ordinal) ||
+             Roster.Fold(p.RecordNo).Contains(Roster.Fold(query), StringComparison.Ordinal));
+        PatientName.SelectionChanged += (_, _) =>
+        {
+            // 從名單挑人時順便帶入病編。
+            if (PatientName.SelectedItem is RosterPatient p && p.RecordNo.Length > 0) RecordNo.Text = p.RecordNo;
+        };
+        RefreshRoster();
 
         DeviceLabel.Text = "這台電腦：" + config.DeviceName;
         NextDate.SelectedDate = DateTime.Today.AddDays(7);
@@ -155,6 +167,15 @@ public partial class MainWindow : Window
         SentEmpty.IsVisible = sent.Count == 0;
         ReceivedEmpty.IsVisible = received.Count == 0;
         NextDay.IsEnabled = day < DateOnly.FromDateTime(DateTime.Today);
+    }
+
+    public void RefreshRoster()
+    {
+        var patients = _roster.Patients;
+        PatientName.ItemsSource = patients;
+        RosterLabel.Text = patients.Count > 0
+            ? $"今天名單 {patients.Count} 位（{_roster.UpdatedAt:HH:mm} 更新）"
+            : "還沒收到今天的掛號名單";
     }
 
     private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();

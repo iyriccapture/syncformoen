@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:SyncForMoen.App"
+        xmlns:core="clr-namespace:SyncForMoen.Core;assembly=SyncForMoen.Core"
         x:Class="SyncForMoen.App.MainWindow"
         Title="連動軟體" Width="820" Height="780" MinWidth="640" MinHeight="600"
         WindowStartupLocation="CenterScreen" Icon="/Assets/icon.ico" Background="#F8FAFC">
@@ -32,8 +33,21 @@
         <TextBlock Classes="h1" Text="下次預約通知" />
         <Grid ColumnDefinitions="2*,12,*">
           <StackPanel>
-            <TextBlock Classes="label" Text="病人姓名" />
-            <TextBox x:Name="PatientName" MaxLength="50" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="label" Text="病人姓名" />
+              <TextBlock x:Name="RosterLabel" Grid.Column="1" Foreground="#94A3B8" FontSize="12" Margin="0,0,0,4" VerticalAlignment="Bottom" />
+            </Grid>
+            <AutoCompleteBox x:Name="PatientName" MaxLength="50" MinimumPrefixLength="1" FilterMode="Custom" MaxDropDownHeight="320"
+                             Watermark="打字搜尋今天的掛號名單（姓名或病編）">
+              <AutoCompleteBox.ItemTemplate>
+                <DataTemplate x:DataType="core:RosterPatient">
+                  <StackPanel Margin="0,2">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Detail}" Foreground="#64748B" FontSize="12" />
+                  </StackPanel>
+                </DataTemplate>
+              </AutoCompleteBox.ItemTemplate>
+            </AutoCompleteBox>
           </StackPanel>
           <StackPanel Grid.Column="2">
             <TextBlock Classes="label" Text="病編（選填）" />

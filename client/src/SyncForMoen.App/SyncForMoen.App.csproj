@@ -24,6 +24,11 @@
     <AvaloniaResource Include="Assets/**" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Cent 擴充功能：程式啟動時解到 %LOCALAPPDATA%\SyncForMoen\cent-extension，給 Cent「載入未封裝擴充功能」用 -->
+    <EmbeddedResource Include="../../../extension/syncformoen-roster/*.js;../../../extension/syncformoen-roster/*.json;../../../extension/syncformoen-roster/*.html"
+                      LogicalName="cent-extension/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.2" />

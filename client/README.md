@@ -18,6 +18,19 @@
 
 右下角圖示：綠色＝已連線，灰色＝連線中或離線。斷線時送出的通知會先存起來，網路恢復後自動送出。
 
+## 病人選單（今天的掛號名單）
+
+打「病人姓名」時會從樂晴今天的掛號名單找人（姓名或病編都可以），選了會自動帶入病編。
+名單由 Cent 瀏覽器的擴充功能讀取，需要在**有開掛號系統名單頁的那台電腦**做一次設定：
+
+1. 先開過一次連動軟體（它會把擴充功能放到 `%LOCALAPPDATA%\SyncForMoen\cent-extension`，並登記給 Cent 使用）。
+2. 打開 Cent → 擴充功能管理頁 → 打開「開發人員模式」→「載入未封裝擴充功能」→ 選上面那個資料夾。
+   載入後應顯示「連動軟體 病人名單」，ID `hjlkdfgmmjgmkofjjeocglalcdojimfa`。
+3. 到掛號系統的名單頁按 F5。工具列圖示出現綠色 ✓ 表示連動軟體已收到今天的名單。
+
+和 ClinicOffline 的擴充功能可以同時裝，互不影響。名單只在記憶體，不存檔，隔天自動清空。
+擴充功能原始碼在 [`extension/syncformoen-roster`](../extension/syncformoen-roster)。
+
 ## 資料放在哪裡
 
 `%LOCALAPPDATA%\SyncForMoen\`

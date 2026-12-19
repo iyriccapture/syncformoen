@@ -1,0 +1,62 @@
+// Pure parser for the registration list (no DOM). content.js hands it one plain object per <tr>
+// holding only the four whitelisted attributes plus the row date (missing ones are null), and
+// today's local date. Adapted from the ClinicOffline Cent extension (v0.9.54). ES2017 for
+// Cent Browser's Chromium 67.
+var SyncForMoenRoster = (function () {
+  'use strict';
+
+  var MAX_ROWS = 500;
+  var FIELDS = ['cusname', 'cusno', 'cusbirthday', 'doctor', 'ddate'];
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  // Today's local date as yyyy-MM-dd, built by hand: the ISO string of a Date is UTC and
+  // would give yesterday before 08:00 in Taiwan.
+  function localToday(now) {
+    var d = now || new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  function text(value) { return typeof value === 'string' ? value.trim() : ''; }
+
+  function isGregorianDate(value) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!m) return false;
+    var y = +m[1], mo = +m[2], d = +m[3];
+    if (mo < 1 || mo > 12 || d < 1) return false;
+    var days = [31, (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    return d <= days[mo - 1];
+  }
+
+  // Returns {status, rows, count, other, undated}:
+  //   'empty'      no patient rows;
+  //   'unreadable' patient-like rows exist but none has a readable data-ddate;
+  //   'notToday'   rows exist but none is for today;
+  //   'tooMany'    more than 500 rows for today;
+  //   'ok'         rows holds today's rows as {name, no, birthday, doctor}.
+  // A row without a name is dropped: the picker cannot show it.
+  function parseRows(rowAttrMaps, todayIso) {
+    var rows = [], other = 0, undated = 0, seen = 0, today = 0;
+    for (var i = 0; i < rowAttrMaps.length; i++) {
+      var a = rowAttrMaps[i] || {};
+      var present = 0;
+      for (var f = 0; f < FIELDS.length; f++) if (typeof a[FIELDS[f]] === 'string') present++;
+      if (present === 0) continue;
+      seen++;
+      if (typeof a.ddate !== 'string' || !isGregorianDate(text(a.ddate))) { undated++; continue; }
+      if (text(a.ddate) !== todayIso) { other++; continue; }
+      today++;
+      var name = text(a.cusname);
+      if (!name) continue;
+      rows.push({ name: name, no: text(a.cusno), birthday: text(a.cusbirthday), doctor: text(a.doctor) });
+    }
+    var status = 'ok';
+    if (seen === 0) status = 'empty';
+    else if (undated === seen) status = 'unreadable';
+    else if (today === 0 || rows.length === 0) status = 'notToday';
+    else if (rows.length > MAX_ROWS) status = 'tooMany';
+    return { status: status, rows: status === 'ok' ? rows : [], count: rows.length, other: other, undated: undated };
+  }
+
+  return { parseRows: parseRows, localToday: localToday, isGregorianDate: isGregorianDate, MAX_ROWS: MAX_ROWS };
+})();
