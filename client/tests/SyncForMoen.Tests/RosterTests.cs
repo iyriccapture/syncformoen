@@ -81,6 +81,33 @@ public class RosterTests
         Assert.Equal(expected, roster.Search(q).Count);
     }
 
+    [Theory]
+    [InlineData("08:00", ClinicSession.Morning)]
+    [InlineData("12:59", ClinicSession.Morning)]
+    [InlineData("13:00", ClinicSession.Afternoon)]
+    [InlineData("17:59", ClinicSession.Afternoon)]
+    [InlineData("18:00", ClinicSession.Evening)]
+    [InlineData("21:30", ClinicSession.Evening)]
+    public void SessionBoundaries(string time, ClinicSession expected) => Assert.Equal(expected, ClinicSessions.Of(TimeOnly.Parse(time)));
+
+    [Fact]
+    public void EntriesKeepWhenEachPatientFirstAppeared()
+    {
+        var now = new DateTimeOffset(new DateTime(2026, 12, 19, 9, 0, 0, DateTimeKind.Local));
+        var roster = new Roster(() => Today, () => now);
+        RosterPatient a = new("王小明", "1", "", "李醫師"), b = new("陳美玲", "2", "", "陳醫師");
+        roster.Replace(Today, [a]);
+        now = now.AddHours(6);
+        roster.Replace(Today, [b, a]);
+        var entries = roster.Entries;
+        Assert.Equal(["王小明", "陳美玲"], entries.Select(e => e.Name));
+        Assert.Equal([ClinicSession.Morning, ClinicSession.Afternoon], entries.Select(e => e.Session));
+        Assert.Equal("1　李醫師　09:00", entries[0].Detail);
+        // 隔天的名單重新計時。
+        roster.Replace(Today.AddDays(1), [a]);
+        Assert.Empty(roster.Entries);
+    }
+
     [Fact]
     public async Task HostForwardsThroughThePipeToTheRunningApp()
     {

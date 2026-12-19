@@ -43,15 +43,60 @@ public partial class MainWindow : Window
         AfterUnitBox.SelectionChanged += (_, _) => { AfterAmount.Maximum = AfterInterval.MaxAmount(SelectedUnit); ShowAfterDate(); };
         ShowAfterDate();
 
-        HistoryDate.SelectedDate = DateTime.Today;
-        HistoryDate.SelectedDateChanged += (_, _) => RefreshHistory();
-        PrevDay.Click += (_, _) => ShiftHistoryDay(-1);
-        NextDay.Click += (_, _) => ShiftHistoryDay(1);
-        Today.Click += (_, _) => HistoryDate.SelectedDate = DateTime.Today;
+        // 時間線：日期＋診次。名單和紀錄都跟著它。
+        TimelineDate.SelectedDate = DateTime.Today;
+        TimelineDate.SelectedDateChanged += (_, _) => RefreshTimeline();
+        PrevDay.Click += (_, _) => ShiftTimelineDay(-1);
+        NextDay.Click += (_, _) => ShiftTimelineDay(1);
+        Today.Click += (_, _) => { SelectSession(ClinicSessions.Of(DateTimeOffset.Now)); TimelineDate.SelectedDate = DateTime.Today; };
+        SessionAll.Click += (_, _) => SelectSession(null);
+        SessionMorning.Click += (_, _) => SelectSession(ClinicSession.Morning);
+        SessionAfternoon.Click += (_, _) => SelectSession(ClinicSession.Afternoon);
+        SessionEvening.Click += (_, _) => SelectSession(ClinicSession.Evening);
+        _session = ClinicSessions.Of(DateTimeOffset.Now);
+        ShowSessionButtons();
+
+        DoctorFilter.SelectionChanged += (_, _) => ShowRosterList();
+        RosterSearch.TextChanged += (_, _) => ShowRosterList();
+        RosterList.SelectionChanged += (_, _) =>
+        {
+            // 點名單上的人，直接帶入姓名和病編。
+            if (RosterList.SelectedItem is not RosterEntry r) return;
+            PatientName.Text = r.Patient.Name;
+            RecordNo.Text = r.Patient.RecordNo;
+            FormMessage.Text = "";
+        };
         Send.Click += OnSend;
         AddPc.Click += async (_, _) => await new PairingWindow(config).ShowDialog(this);
         ShowState(ConnectionState.Connecting);
+        RefreshTimeline();
+    }
+
+    private ClinicSession? _session;
+
+    private DateOnly TimelineDay => DateOnly.FromDateTime(TimelineDate.SelectedDate ?? DateTime.Today);
+
+    private bool InSession(DateTimeOffset at) => _session is not { } s || ClinicSessions.Of(at) == s;
+
+    private void SelectSession(ClinicSession? s)
+    {
+        _session = s;
+        ShowSessionButtons();
+        RefreshTimeline();
+    }
+
+    private void ShowSessionButtons()
+    {
+        SessionAll.IsChecked = _session is null;
+        SessionMorning.IsChecked = _session == ClinicSession.Morning;
+        SessionAfternoon.IsChecked = _session == ClinicSession.Afternoon;
+        SessionEvening.IsChecked = _session == ClinicSession.Evening;
+    }
+
+    private void RefreshTimeline()
+    {
         RefreshHistory();
+        RefreshRoster();
     }
 
     public static string StateText(ConnectionState s) => s switch
@@ -90,8 +135,8 @@ public partial class MainWindow : Window
     private void ShowAfterDate() =>
         AfterDate.Text = "（" + CurrentAfter.From(DateOnly.FromDateTime(DateTime.Today)).ToString("yyyy/M/d ddd", new CultureInfo("zh-TW")) + "）";
 
-    private void ShiftHistoryDay(int days) =>
-        HistoryDate.SelectedDate = (HistoryDate.SelectedDate ?? DateTime.Today).AddDays(days);
+    private void ShiftTimelineDay(int days) =>
+        TimelineDate.SelectedDate = (TimelineDate.SelectedDate ?? DateTime.Today).AddDays(days);
 
     private async void OnSend(object? sender, RoutedEventArgs e)
     {
@@ -135,7 +180,8 @@ public partial class MainWindow : Window
             PatientName.Text = RecordNo.Text = Note.Text = "";
             NextDate.SelectedDate = DateTime.Today.AddDays(7);
             Duration.SelectedIndex = 0;
-            HistoryDate.SelectedDate = DateTime.Today;
+            RosterList.SelectedItem = null;
+            if (TimelineDay != DateOnly.FromDateTime(DateTime.Today)) TimelineDate.SelectedDate = DateTime.Today;
             FormMessage.Foreground = Brushes.SeaGreen;
             FormMessage.Text = _state == ConnectionState.Connected
                 ? $"已送出 {notice.PatientName} 的通知"
@@ -156,8 +202,8 @@ public partial class MainWindow : Window
     public void RefreshHistory()
     {
         ShowState(_state);
-        var day = DateOnly.FromDateTime(HistoryDate.SelectedDate ?? DateTime.Today);
-        var entries = _store.HistoryOn(day);
+        var day = TimelineDay;
+        var entries = _store.HistoryOn(day).Where(x => InSession(x.At)).ToList();
         var sent = entries.Where(x => x.Outgoing).Select(HistoryRow.From).OfType<HistoryRow>().ToList();
         var received = entries.Where(x => !x.Outgoing).Select(HistoryRow.From).OfType<HistoryRow>().ToList();
         Sent.ItemsSource = sent;
@@ -169,13 +215,43 @@ public partial class MainWindow : Window
         NextDay.IsEnabled = day < DateOnly.FromDateTime(DateTime.Today);
     }
 
+    private IReadOnlyList<RosterEntry> _rosterEntries = [];
+    private const string AllDoctors = "全部醫師";
+
     public void RefreshRoster()
     {
-        var patients = _roster.Patients;
-        PatientName.ItemsSource = patients;
-        RosterLabel.Text = patients.Count > 0
-            ? $"今天名單 {patients.Count} 位（{_roster.UpdatedAt:HH:mm} 更新）"
-            : "還沒收到今天的掛號名單";
+        PatientName.ItemsSource = _roster.Patients;
+        _rosterEntries = _roster.Entries;
+        RosterUpdated.Text = _rosterEntries.Count > 0 ? $"{_roster.UpdatedAt:HH:mm} 更新" : "";
+
+        // 醫師選單：保留目前選的醫師。
+        var current = DoctorFilter.SelectedItem as string;
+        var doctors = new List<string> { AllDoctors };
+        doctors.AddRange(_rosterEntries.Select(e => e.Patient.Doctor).Where(d => d.Length > 0).Distinct().Order(StringComparer.Ordinal));
+        if (!doctors.SequenceEqual(DoctorFilter.Items.OfType<string>()))
+        {
+            DoctorFilter.ItemsSource = doctors;
+            DoctorFilter.SelectedItem = current is not null && doctors.Contains(current) ? current : AllDoctors;
+        }
+        ShowRosterList();
+    }
+
+    private void ShowRosterList()
+    {
+        var isToday = TimelineDay == DateOnly.FromDateTime(DateTime.Today);
+        var doctor = DoctorFilter.SelectedItem as string;
+        var q = Roster.Fold(RosterSearch.Text);
+        var shown = !isToday ? [] : _rosterEntries
+            .Where(e => InSession(e.FirstSeen))
+            .Where(e => doctor is null or AllDoctors || e.Patient.Doctor == doctor)
+            .Where(e => q.Length == 0 || Roster.Fold(e.Patient.Name).Contains(q, StringComparison.Ordinal) || Roster.Fold(e.Patient.RecordNo).Contains(q, StringComparison.Ordinal))
+            .ToList();
+        RosterList.ItemsSource = shown;
+        RosterHeader.Text = $"{(_session is { } s ? s.Text() : "今天")}名單（{shown.Count}）";
+        RosterEmpty.Text = !isToday ? "掛號名單只有今天的，按「今天」回來"
+            : _rosterEntries.Count == 0 ? "還沒收到今天的掛號名單。請在有開掛號系統的電腦打開名單頁。"
+            : shown.Count == 0 ? "這個診次或醫師沒有人" : "";
+        RosterEmpty.IsVisible = RosterEmpty.Text.Length > 0;
     }
 
     private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
