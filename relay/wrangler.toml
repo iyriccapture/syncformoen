@@ -1,0 +1,24 @@
+name = "syncformoen-relay"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# 正式網址：部署後在 Cloudflare 把 syncformoen.<你的網域> 綁到這個 Worker，
+# 或取消下面兩行的註解並填入網域，wrangler deploy 會自動綁定。
+# routes = [
+#   { pattern = "syncformoen.example.com", custom_domain = true }
+# ]
+
+[[durable_objects.bindings]]
+name = "CLINIC"
+class_name = "ClinicHub"
+
+[[durable_objects.bindings]]
+name = "PAIRING"
+class_name = "PairingSlot"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ClinicHub", "PairingSlot"]
+
+# 管理員密碼不寫在這裡。用下面的指令設定：
+#   npx wrangler secret put ADMIN_TOKEN
