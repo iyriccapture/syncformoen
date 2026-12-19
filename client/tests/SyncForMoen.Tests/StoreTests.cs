@@ -64,16 +64,43 @@ public sealed class StoreTests : IDisposable
     }
 
     [Fact]
-    public void HistoryOlderThanSevenDaysIsPrunedButUnsentIsKept()
+    public void HistoryOlderThanAYearIsPrunedButUnsentIsKept()
     {
         using var s = new LocalStore(DbPath);
-        var old = DateTimeOffset.UtcNow.AddDays(-8);
+        var old = DateTimeOffset.UtcNow.AddDays(-366);
         s.RecordIncoming(Guid.NewGuid(), 1, "dev", "{}", old);
         var unsent = new OutboxItem(Guid.NewGuid(), "appt", "c", "{}", old);
         s.Enqueue(unsent);
         s.PruneHistory(DateTimeOffset.UtcNow);
         var left = Assert.Single(s.RecentHistory(old.AddMinutes(-1)));
         Assert.Equal(unsent.Id, left.Id);
+    }
+
+    [Fact]
+    public void HistoryFromLastMonthIsKept()
+    {
+        using var s = new LocalStore(DbPath);
+        s.RecordIncoming(Guid.NewGuid(), 1, "dev", "{}", DateTimeOffset.UtcNow.AddDays(-40));
+        s.PruneHistory(DateTimeOffset.UtcNow);
+        Assert.Single(s.RecentHistory(DateTimeOffset.UtcNow.AddDays(-41)));
+    }
+
+    [Fact]
+    public void HistoryOnReturnsOnlyThatLocalDay()
+    {
+        using var s = new LocalStore(DbPath);
+        var day = new DateOnly(2026, 12, 10);
+        DateTimeOffset At(DateOnly d, int h) => new(d.ToDateTime(new TimeOnly(h, 0), DateTimeKind.Local));
+        s.RecordIncoming(Guid.NewGuid(), 1, "dev", "{}", At(day, 0));
+        s.RecordIncoming(Guid.NewGuid(), 2, "dev", "{}", At(day, 23));
+        s.RecordIncoming(Guid.NewGuid(), 3, "dev", "{}", At(day.AddDays(1), 0));
+        s.RecordIncoming(Guid.NewGuid(), 4, "dev", "{}", At(day.AddDays(-1), 23));
+        var item = Item() with { CreatedAt = At(day, 12) };
+        s.Enqueue(item);
+        var got = s.HistoryOn(day);
+        Assert.Equal(3, got.Count);
+        Assert.Equal(1, got.Count(x => x.Outgoing));
+        Assert.Equal(new long?[] { 2, null, 1 }, got.Select(x => x.Seq));
     }
 
     [Fact]
@@ -90,7 +117,7 @@ public class NoticeTests
 {
     public static AppointmentNotice Sample() => new()
     {
-        PatientName = "王小明", RecordNo = "1234567-8", NextDate = new DateOnly(2026, 12, 30), NextTime = "14:30",
+        PatientName = "王小明", RecordNo = "1234567-8", NextDate = new DateOnly(2026, 12, 30), DurationMinutes = 30,
         Note = "洗牙", SenderName = "櫃檯A", CreatedAt = new DateTimeOffset(2026, 12, 19, 3, 0, 0, TimeSpan.Zero),
     };
 
@@ -100,23 +127,45 @@ public class NoticeTests
     [Fact]
     public void ValidSampleHasNoError() => Assert.Null(Sample().Validate());
 
-    [Theory]
-    [InlineData("", null, null, "請填病人姓名")]
-    [InlineData("王", "25:00", null, "時間格式要像 14:30")]
-    [InlineData("王", "9:30", null, "時間格式要像 14:30")]
-    public void ValidationMessages(string name, string? time, string? note, string expected) =>
-        Assert.Equal(expected, (Sample() with { PatientName = name, NextTime = time, Note = note }).Validate());
+    [Fact]
+    public void ValidationMessages()
+    {
+        Assert.Equal("請填病人姓名", (Sample() with { PatientName = " " }).Validate());
+        Assert.Equal("時長要在 1 分鐘到 8 小時之間", (Sample() with { DurationMinutes = 0 }).Validate());
+        Assert.Equal("月數要在 1 到 36 之間", (Sample() with { After = new(37, AfterUnit.Month) }).Validate());
+        Assert.Equal("週數要在 1 到 104 之間", (Sample() with { After = new(0, AfterUnit.Week) }).Validate());
+        Assert.Null((Sample() with { After = new(104, AfterUnit.Week), DurationMinutes = null }).Validate());
+    }
+
+    [Fact]
+    public void RelativeAppointmentRoundTripsAndShowsBoth()
+    {
+        var after = new AfterInterval(3, AfterUnit.Month);
+        var n = Sample() with { After = after, NextDate = after.From(new DateOnly(2026, 12, 19)) };
+        Assert.Equal(n, AppointmentNotice.FromJsonBytes(n.ToJsonBytes()));
+        Assert.Contains("\"unit\":\"month\"", System.Text.Encoding.UTF8.GetString(n.ToJsonBytes()));
+        Assert.Equal("3 個月後・2027/3/19（週五）", n.WhenText());
+        Assert.Equal("2026/12/30（週三）", Sample().WhenText());
+    }
 
     [Theory]
-    [InlineData("14:30", "14:30")]
-    [InlineData("1430", "14:30")]
-    [InlineData("930", "09:30")]
-    [InlineData("9:05", "09:05")]
-    [InlineData("14.30", "14:30")]
-    [InlineData("１４：３０", "14:30")]
-    [InlineData("  ", null)]
-    [InlineData("下午", "下午")]
-    public void NormalizeTime(string input, string? expected) => Assert.Equal(expected, AppointmentNotice.NormalizeTime(input));
+    [InlineData(1, AfterUnit.Week, "2026-12-26")]
+    [InlineData(2, AfterUnit.Week, "2027-01-02")]
+    [InlineData(1, AfterUnit.Month, "2027-01-19")]
+    [InlineData(6, AfterUnit.Month, "2027-06-19")]
+    public void AfterIntervalCountsFromToday(int amount, AfterUnit unit, string expected) =>
+        Assert.Equal(DateOnly.Parse(expected), new AfterInterval(amount, unit).From(new DateOnly(2026, 12, 19)));
+
+    [Fact]
+    public void MonthEndClampsToShorterMonth() =>
+        Assert.Equal(new DateOnly(2027, 2, 28), new AfterInterval(1, AfterUnit.Month).From(new DateOnly(2027, 1, 31)));
+
+    [Theory]
+    [InlineData(15, "15 分鐘")]
+    [InlineData(60, "1 小時")]
+    [InlineData(90, "1 小時 30 分")]
+    [InlineData(180, "3 小時")]
+    public void DurationText(int minutes, string expected) => Assert.Equal(expected, AppointmentNotice.FormatDuration(minutes));
 
     [Fact]
     public void LongNoteIsRejected() =>

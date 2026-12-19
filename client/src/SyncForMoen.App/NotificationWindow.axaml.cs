@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -23,12 +22,12 @@ public partial class NotificationWindow : Window
 
     public NotificationWindow(AppointmentNotice n) : this()
     {
-        var zh = new CultureInfo("zh-TW");
         Header.Text = $"來自 {n.SenderName}・{n.CreatedAt.ToLocalTime():HH:mm}";
         Patient.Text = n.PatientName + (n.RecordNo is null ? "" : $"（{n.RecordNo}）");
-        When.Text = "下次預約 " + n.NextDate.ToString("yyyy/M/d（ddd）", zh) + (n.NextTime is null ? "" : " " + n.NextTime);
-        Detail.Text = n.Note ?? "";
-        Detail.IsVisible = n.Note is not null;
+        When.Text = "下次預約 " + n.WhenText();
+        var detail = string.Join("　", new[] { n.DurationText is { } d ? "時長 " + d : null, n.Note }.Where(x => x is not null));
+        Detail.Text = detail;
+        Detail.IsVisible = detail.Length > 0;
     }
 
     public static void Present(AppointmentNotice n)

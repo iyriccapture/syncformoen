@@ -26,6 +26,16 @@ public partial class MainWindow : Window
 
         DeviceLabel.Text = "這台電腦：" + config.DeviceName;
         NextDate.SelectedDate = DateTime.Today.AddDays(7);
+        ModeDate.IsCheckedChanged += (_, _) => ShowWhenMode();
+        AfterAmount.ValueChanged += (_, _) => ShowAfterDate();
+        AfterUnitBox.SelectionChanged += (_, _) => { AfterAmount.Maximum = AfterInterval.MaxAmount(SelectedUnit); ShowAfterDate(); };
+        ShowAfterDate();
+
+        HistoryDate.SelectedDate = DateTime.Today;
+        HistoryDate.SelectedDateChanged += (_, _) => RefreshHistory();
+        PrevDay.Click += (_, _) => ShiftHistoryDay(-1);
+        NextDay.Click += (_, _) => ShiftHistoryDay(1);
+        Today.Click += (_, _) => HistoryDate.SelectedDate = DateTime.Today;
         Send.Click += OnSend;
         AddPc.Click += async (_, _) => await new PairingWindow(config).ShowDialog(this);
         ShowState(ConnectionState.Connecting);
@@ -53,19 +63,49 @@ public partial class MainWindow : Window
         FormMessage.Foreground = Brushes.Firebrick;
     }
 
+    private AfterUnit SelectedUnit => AfterUnitBox.SelectedIndex == 1 ? AfterUnit.Month : AfterUnit.Week;
+
+    private AfterInterval CurrentAfter => new((int)(AfterAmount.Value ?? 1), SelectedUnit);
+
+    private void ShowWhenMode()
+    {
+        var byDate = ModeDate.IsChecked == true;
+        NextDate.IsVisible = byDate;
+        AfterPanel.IsVisible = !byDate;
+        ShowAfterDate();
+    }
+
+    private void ShowAfterDate() =>
+        AfterDate.Text = "（" + CurrentAfter.From(DateOnly.FromDateTime(DateTime.Today)).ToString("yyyy/M/d ddd", new CultureInfo("zh-TW")) + "）";
+
+    private void ShiftHistoryDay(int days) =>
+        HistoryDate.SelectedDate = (HistoryDate.SelectedDate ?? DateTime.Today).AddDays(days);
+
     private async void OnSend(object? sender, RoutedEventArgs e)
     {
-        if (NextDate.SelectedDate is not { } date)
+        DateOnly date;
+        AfterInterval? after = null;
+        if (ModeDate.IsChecked == true)
         {
-            ShowProblem("請選下次預約日期");
-            return;
+            if (NextDate.SelectedDate is not { } picked)
+            {
+                ShowProblem("請選下次預約日期");
+                return;
+            }
+            date = DateOnly.FromDateTime(picked);
+        }
+        else
+        {
+            after = CurrentAfter;
+            date = after.From(DateOnly.FromDateTime(DateTime.Today));
         }
         var notice = new AppointmentNotice
         {
             PatientName = PatientName.Text?.Trim() ?? "",
             RecordNo = Blank(RecordNo.Text),
-            NextDate = DateOnly.FromDateTime(date),
-            NextTime = AppointmentNotice.NormalizeTime(NextTime.Text),
+            NextDate = date,
+            After = after,
+            DurationMinutes = (Duration.SelectedItem as ComboBoxItem)?.Tag is string m ? int.Parse(m, CultureInfo.InvariantCulture) : null,
             Note = Blank(Note.Text),
             SenderName = _config.DeviceName,
             CreatedAt = DateTimeOffset.Now,
@@ -80,8 +120,10 @@ public partial class MainWindow : Window
         try
         {
             await _connection.SendAsync(notice);
-            PatientName.Text = RecordNo.Text = NextTime.Text = Note.Text = "";
+            PatientName.Text = RecordNo.Text = Note.Text = "";
             NextDate.SelectedDate = DateTime.Today.AddDays(7);
+            Duration.SelectedIndex = 0;
+            HistoryDate.SelectedDate = DateTime.Today;
             FormMessage.Foreground = Brushes.SeaGreen;
             FormMessage.Text = _state == ConnectionState.Connected
                 ? $"已送出 {notice.PatientName} 的通知"
@@ -102,8 +144,17 @@ public partial class MainWindow : Window
     public void RefreshHistory()
     {
         ShowState(_state);
-        History.ItemsSource = _store.RecentHistory(DateTimeOffset.Now - LocalStore.HistoryRetention)
-            .Select(HistoryRow.From).OfType<HistoryRow>().ToList();
+        var day = DateOnly.FromDateTime(HistoryDate.SelectedDate ?? DateTime.Today);
+        var entries = _store.HistoryOn(day);
+        var sent = entries.Where(x => x.Outgoing).Select(HistoryRow.From).OfType<HistoryRow>().ToList();
+        var received = entries.Where(x => !x.Outgoing).Select(HistoryRow.From).OfType<HistoryRow>().ToList();
+        Sent.ItemsSource = sent;
+        Received.ItemsSource = received;
+        SentHeader.Text = $"送出（{sent.Count}）";
+        ReceivedHeader.Text = $"收到（{received.Count}）";
+        SentEmpty.IsVisible = sent.Count == 0;
+        ReceivedEmpty.IsVisible = received.Count == 0;
+        NextDay.IsEnabled = day < DateOnly.FromDateTime(DateTime.Today);
     }
 
     private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
@@ -114,13 +165,12 @@ public sealed record HistoryRow(string Title, string Detail, string Status, IBru
     public static HistoryRow? From(HistoryEntry e)
     {
         if (e.Notice is not { } n) return null;
-        var when = n.NextDate.ToString("M/d（ddd）", new CultureInfo("zh-TW")) + (n.NextTime is null ? "" : " " + n.NextTime);
-        var title = $"{n.PatientName}　下次 {when}";
-        var detail = string.Join("　", new[] { n.Note, n.RecordNo is null ? null : "病編 " + n.RecordNo,
-            (e.Outgoing ? "由這台送出 " : $"來自 {n.SenderName} ") + e.At.ToLocalTime().ToString("M/d HH:mm") }.Where(x => x is not null));
+        var title = $"{n.PatientName}　下次 {n.WhenText("M/d（ddd）")}";
+        var detail = string.Join("　", new[] { n.DurationText, n.Note, n.RecordNo is null ? null : "病編 " + n.RecordNo,
+            (e.Outgoing ? "" : $"來自 {n.SenderName} ") + e.At.ToLocalTime().ToString("HH:mm") }.Where(x => x is not null));
         var (status, brush) = e.Outgoing
             ? e.Confirmed ? ("已送出", Brushes.SeaGreen) : ("等待送出", Brushes.DarkOrange)
-            : ("收到", Brushes.SteelBlue);
+            : ("", Brushes.SteelBlue);
         return new HistoryRow(title, detail, status, brush);
     }
 }

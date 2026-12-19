@@ -2,8 +2,19 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:SyncForMoen.App"
         x:Class="SyncForMoen.App.MainWindow"
-        Title="連動軟體" Width="560" Height="720" MinWidth="460" MinHeight="560"
+        Title="連動軟體" Width="820" Height="780" MinWidth="640" MinHeight="600"
         WindowStartupLocation="CenterScreen" Icon="/Assets/icon.ico" Background="#F8FAFC">
+  <Window.Resources>
+    <DataTemplate x:Key="HistoryRowTemplate" x:DataType="local:HistoryRow">
+      <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+        <StackPanel>
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Detail}" Foreground="#475569" FontSize="13" TextWrapping="Wrap" />
+        </StackPanel>
+        <TextBlock Grid.Column="1" Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontSize="13" VerticalAlignment="Top" Margin="12,2,0,0" />
+      </Grid>
+    </DataTemplate>
+  </Window.Resources>
   <DockPanel Margin="20">
     <!-- 連線狀態 -->
     <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,16">
@@ -31,12 +42,38 @@
         </Grid>
         <Grid ColumnDefinitions="2*,12,*">
           <StackPanel>
-            <TextBlock Classes="label" Text="下次預約日期" />
-            <CalendarDatePicker x:Name="NextDate" HorizontalAlignment="Stretch" SelectedDateFormat="Custom" CustomDateFormatString="yyyy/M/d（ddd）" />
+            <Grid ColumnDefinitions="Auto,*">
+              <TextBlock Classes="label" Text="下次預約" VerticalAlignment="Center" Margin="0,0,12,4" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                <RadioButton x:Name="ModeDate" GroupName="when" Content="指定日期" IsChecked="True" />
+                <RadioButton x:Name="ModeAfter" GroupName="when" Content="幾週／幾個月後" />
+              </StackPanel>
+            </Grid>
+            <Panel>
+              <CalendarDatePicker x:Name="NextDate" HorizontalAlignment="Stretch" SelectedDateFormat="Custom" CustomDateFormatString="yyyy/M/d（ddd）" />
+              <StackPanel x:Name="AfterPanel" Orientation="Horizontal" Spacing="8" IsVisible="False">
+                <NumericUpDown x:Name="AfterAmount" Minimum="1" Maximum="104" Value="1" Increment="1" FormatString="0" Width="110" />
+                <ComboBox x:Name="AfterUnitBox" SelectedIndex="0" Width="90">
+                  <ComboBoxItem Content="週" />
+                  <ComboBoxItem Content="個月" />
+                </ComboBox>
+                <TextBlock Text="後" VerticalAlignment="Center" />
+                <TextBlock x:Name="AfterDate" Foreground="#64748B" VerticalAlignment="Center" />
+              </StackPanel>
+            </Panel>
           </StackPanel>
           <StackPanel Grid.Column="2">
-            <TextBlock Classes="label" Text="時間（選填）" />
-            <TextBox x:Name="NextTime" PlaceholderText="14:30" MaxLength="5" />
+            <TextBlock Classes="label" Text="時長（選填）" />
+            <ComboBox x:Name="Duration" HorizontalAlignment="Stretch" SelectedIndex="0">
+              <ComboBoxItem Content="不指定" />
+              <ComboBoxItem Content="15 分鐘" Tag="15" />
+              <ComboBoxItem Content="30 分鐘" Tag="30" />
+              <ComboBoxItem Content="45 分鐘" Tag="45" />
+              <ComboBoxItem Content="1 小時" Tag="60" />
+              <ComboBoxItem Content="1 小時 30 分" Tag="90" />
+              <ComboBoxItem Content="2 小時" Tag="120" />
+              <ComboBoxItem Content="3 小時" Tag="180" />
+            </ComboBox>
           </StackPanel>
         </Grid>
         <StackPanel>
@@ -50,20 +87,29 @@
       </StackPanel>
     </Border>
 
-    <!-- 最近紀錄 -->
-    <TextBlock DockPanel.Dock="Top" Text="最近 7 天" FontWeight="SemiBold" Margin="0,20,0,8" />
-    <ListBox x:Name="History" Background="Transparent">
-      <ListBox.ItemTemplate>
-        <DataTemplate x:DataType="local:HistoryRow">
-          <Grid ColumnDefinitions="*,Auto" Margin="0,2">
-            <StackPanel>
-              <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-              <TextBlock Text="{Binding Detail}" Foreground="#475569" FontSize="13" TextWrapping="Wrap" />
-            </StackPanel>
-            <TextBlock Grid.Column="1" Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontSize="13" VerticalAlignment="Center" Margin="12,0,0,0" />
-          </Grid>
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-    </ListBox>
+    <!-- 紀錄：選日期看那天送出和收到的 -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" Margin="0,20,0,8">
+      <TextBlock Text="紀錄" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <Button x:Name="PrevDay" Grid.Column="2" Content="◀" ToolTip.Tip="前一天" Padding="10,6" />
+      <CalendarDatePicker x:Name="HistoryDate" Grid.Column="3" Width="190" Margin="6,0" SelectedDateFormat="Custom" CustomDateFormatString="yyyy/M/d（ddd）" />
+      <Button x:Name="NextDay" Grid.Column="4" Content="▶" ToolTip.Tip="後一天" Padding="10,6" />
+      <Button x:Name="Today" Grid.Column="5" Content="今天" Margin="6,0,0,0" />
+    </Grid>
+    <Grid ColumnDefinitions="*,12,*">
+      <Border Classes="card" Padding="8">
+        <DockPanel>
+          <TextBlock x:Name="SentHeader" DockPanel.Dock="Top" Text="送出" FontWeight="SemiBold" Foreground="#15803D" Margin="8,4" />
+          <TextBlock x:Name="SentEmpty" DockPanel.Dock="Top" Text="這天沒有送出" Foreground="#94A3B8" Margin="8,4" />
+          <ListBox x:Name="Sent" Background="Transparent" ItemTemplate="{StaticResource HistoryRowTemplate}" />
+        </DockPanel>
+      </Border>
+      <Border Grid.Column="2" Classes="card" Padding="8">
+        <DockPanel>
+          <TextBlock x:Name="ReceivedHeader" DockPanel.Dock="Top" Text="收到" FontWeight="SemiBold" Foreground="#1D4ED8" Margin="8,4" />
+          <TextBlock x:Name="ReceivedEmpty" DockPanel.Dock="Top" Text="這天沒有收到" Foreground="#94A3B8" Margin="8,4" />
+          <ListBox x:Name="Received" Background="Transparent" ItemTemplate="{StaticResource HistoryRowTemplate}" />
+        </DockPanel>
+      </Border>
+    </Grid>
   </DockPanel>
 </Window>

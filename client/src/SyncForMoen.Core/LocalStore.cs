@@ -3,13 +3,13 @@ using Microsoft.Data.Sqlite;
 namespace SyncForMoen.Core;
 
 /// <summary>
-/// 本機 SQLite：待送匣（送出前先存，斷電也不會丟）、最後收到的流水號、近 7 天的通知紀錄。
+/// 本機 SQLite：待送匣（送出前先存，斷電也不會丟）、最後收到的流水號、一年內的通知紀錄（可用日期查以前的）。
 /// </summary>
 public sealed class LocalStore : IDisposable
 {
     private readonly SqliteConnection _db;
     private readonly Lock _gate = new();
-    public static readonly TimeSpan HistoryRetention = TimeSpan.FromDays(7);
+    public static readonly TimeSpan HistoryRetention = TimeSpan.FromDays(365);
 
     public LocalStore(string path)
     {
@@ -24,6 +24,7 @@ public sealed class LocalStore : IDisposable
               id TEXT PRIMARY KEY, seq INTEGER, outgoing INTEGER NOT NULL, sender_device TEXT,
               payload TEXT NOT NULL, received_at INTEGER NOT NULL, confirmed INTEGER NOT NULL DEFAULT 0)
             """);
+        Exec("CREATE INDEX IF NOT EXISTS history_at ON history (received_at)");
     }
 
     public long LastSeq
@@ -91,12 +92,22 @@ public sealed class LocalStore : IDisposable
         lock (_gate) SetKvInTx("last_seq", Math.Max(LastSeqUnlocked(), seq).ToString());
     }
 
-    public IReadOnlyList<HistoryEntry> RecentHistory(DateTimeOffset since)
+    public IReadOnlyList<HistoryEntry> RecentHistory(DateTimeOffset since) => HistoryBetween(since, DateTimeOffset.MaxValue);
+
+    /// <summary>某一天（本機時間）送出和收到的紀錄。</summary>
+    public IReadOnlyList<HistoryEntry> HistoryOn(DateOnly day)
+    {
+        var start = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local));
+        return HistoryBetween(start, new DateTimeOffset(day.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Local)));
+    }
+
+    /// <summary>[from, to) 之間的紀錄，新的在前。</summary>
+    public IReadOnlyList<HistoryEntry> HistoryBetween(DateTimeOffset from, DateTimeOffset to)
     {
         lock (_gate)
         {
-            using var cmd = Cmd("SELECT id, seq, outgoing, payload, received_at, confirmed FROM history WHERE received_at >= $t ORDER BY received_at DESC",
-                ("$t", since.ToUnixTimeMilliseconds()));
+            using var cmd = Cmd("SELECT id, seq, outgoing, payload, received_at, confirmed FROM history WHERE received_at >= $f AND received_at < $t ORDER BY received_at DESC",
+                ("$f", from.ToUnixTimeMilliseconds()), ("$t", to == DateTimeOffset.MaxValue ? long.MaxValue : to.ToUnixTimeMilliseconds()));
             using var r = cmd.ExecuteReader();
             var list = new List<HistoryEntry>();
             while (r.Read())
