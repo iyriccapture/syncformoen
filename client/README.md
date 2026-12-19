@@ -1,0 +1,50 @@
+# Windows 電腦端（連動軟體）
+
+右下角常駐的小程式：輸入病人下次預約 → 診所其他電腦跳出通知。
+
+## 同仁怎麼用
+
+1. 執行 `SyncForMoen.exe`。第一次會出現設定畫面。
+2. **整間診所的第一台**：選「建立新診所」，填電腦名稱、管理員密碼（部署中繼站時設定的 `ADMIN_TOKEN`）。
+3. **其他電腦**：在已設定好的電腦按「加入新電腦」取得配對碼，到新電腦選「加入診所」輸入配對碼（10 分鐘內有效、只能用一次）。
+4. 之後每次登入 Windows 會自動啟動。按視窗右上角 X 只會收到右下角，程式繼續收通知；
+   要完全結束請在右下角圖示按右鍵 →「結束」。
+
+收到通知時，螢幕右下角會跳出視窗並發出提示音，**按「知道了」才會消失**，避免不在位子上時錯過。
+
+右下角圖示：綠色＝已連線，灰色＝連線中或離線。斷線時送出的通知會先存起來，網路恢復後自動送出。
+
+## 資料放在哪裡
+
+`%LOCALAPPDATA%\SyncForMoen\`
+
+| 檔案 | 內容 |
+| --- | --- |
+| `config.json` | 中繼站網址、診所與這台電腦的編號。憑證與診所金鑰用 Windows DPAPI 加密，只有同一個 Windows 帳號解得開 |
+| `local.db` | 待送匣、最後收到的流水號、近 7 天的通知紀錄 |
+| `logs\yyyy-MM-dd.log` | 連線狀態紀錄（不含病人資料），保留 30 天，穩定度測試會用到 |
+
+要讓這台電腦重新設定：結束程式後刪掉 `config.json` 再開。
+
+## 開發
+
+需要 .NET 10 SDK。
+
+```bash
+cd client
+dotnet test        # 單元測試；設了 RELAY_URL、ADMIN_TOKEN 時也跑端對端測試
+
+# 打包單一執行檔（約 50 MB，不用另外安裝 .NET）
+dotnet publish src/SyncForMoen.App -c Release -r win-x64 --self-contained \
+  -p:PublishSingleFile=true -p:DefaultRelayUrl=https://syncformoen.你的網域 -o publish
+```
+
+`DefaultRelayUrl` 會預先填進設定畫面，同仁就不用自己打網址。
+GitHub Actions 會用 repo 變數 `RELAY_URL`（Settings → Secrets and variables → Actions → Variables）打包，
+在每次執行的 Artifacts 裡下載 `SyncForMoen-win-x64`。
+
+| 專案 | 內容 |
+| --- | --- |
+| `src/SyncForMoen.Core` | 加密、配對碼、待送匣、和中繼站的連線（不依賴畫面，可單獨測試） |
+| `src/SyncForMoen.App` | Avalonia 畫面：設定、主視窗、配對碼、通知視窗、右下角圖示 |
+| `tests/SyncForMoen.Tests` | 單元測試與端對端測試 |

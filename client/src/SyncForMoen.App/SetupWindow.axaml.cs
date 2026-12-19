@@ -1,0 +1,71 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using SyncForMoen.Core;
+
+namespace SyncForMoen.App;
+
+public partial class SetupWindow : Window
+{
+    /// <summary>設定完成：這台電腦的設定，以及（加入時）要從哪個流水號開始收。</summary>
+    public event Action<DeviceConfig, long?>? Completed;
+
+    public SetupWindow()
+    {
+        InitializeComponent();
+        RelayUrl.Text = BuildDefaults.RelayUrl;
+        JoinMode.IsCheckedChanged += (_, _) => ToggleMode();
+        Done.Click += OnDone;
+    }
+
+    private void ToggleMode()
+    {
+        var join = JoinMode.IsChecked == true;
+        JoinPanel.IsVisible = join;
+        CreatePanel.IsVisible = !join;
+    }
+
+    private async void OnDone(object? sender, RoutedEventArgs e)
+    {
+        var name = DeviceName.Text?.Trim() ?? "";
+        var url = RelayUrl.Text?.Trim() ?? "";
+        if (name.Length == 0) { ShowError("請填這台電腦的名稱"); return; }
+        if (url.Length == 0) { ShowError("請填中繼站網址"); return; }
+
+        SetBusy(true);
+        try
+        {
+            var api = new RelayApi();
+            DeviceConfig config;
+            long? startSeq = null;
+            if (JoinMode.IsChecked == true)
+            {
+                if (Pairing.Normalize(Code.Text) is null) { ShowError("配對碼應該是 8 個英文字母或數字，例如 ABCD-EF23"); return; }
+                (config, var latest) = await api.JoinAsync(url, Code.Text!, name);
+                startSeq = latest;
+            }
+            else
+            {
+                if (string.IsNullOrWhiteSpace(AdminToken.Text)) { ShowError("請填管理員密碼"); return; }
+                config = await api.CreateClinicAsync(url, AdminToken.Text, name);
+            }
+            config.Save(App.ConfigPath);
+            Completed?.Invoke(config, startSeq);
+        }
+        catch (RelayApiException ex) { ShowError(ex.Message); }
+        catch (Exception ex) { ShowError("設定失敗：" + ex.Message); }
+        finally { SetBusy(false); }
+    }
+
+    private void ShowError(string message)
+    {
+        Error.Text = message;
+        Error.IsVisible = true;
+    }
+
+    private void SetBusy(bool busy)
+    {
+        Busy.IsVisible = busy;
+        Done.IsEnabled = !busy;
+        if (busy) Error.IsVisible = false;
+    }
+}

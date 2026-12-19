@@ -1,0 +1,15 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SyncForMoen.App.PairingWindow"
+        Title="加入新電腦" Width="420" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" Icon="/Assets/icon.ico" Background="#F8FAFC">
+  <StackPanel Margin="24" Spacing="14">
+    <TextBlock Classes="h1" Text="在新電腦輸入這組配對碼" />
+    <TextBlock x:Name="CodeText" Text="產生中…" FontSize="40" FontWeight="Bold" LetterSpacing="4"
+               HorizontalAlignment="Center" FontFamily="Consolas, Menlo, monospace" />
+    <TextBlock x:Name="Hint" TextWrapping="Wrap" Foreground="#475569"
+               Text="新電腦安裝連動軟體後，選「加入診所」並輸入上面這組碼。10 分鐘內有效，只能用一次。" />
+    <TextBlock x:Name="Error" Classes="error" IsVisible="False" />
+    <Button x:Name="CloseButton" Content="關閉" HorizontalAlignment="Right" IsCancel="True" />
+  </StackPanel>
+</Window>

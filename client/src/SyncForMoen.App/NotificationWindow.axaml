@@ -1,0 +1,16 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SyncForMoen.App.NotificationWindow"
+        Title="連動軟體通知" Width="360" SizeToContent="Height"
+        WindowDecorations="None" Topmost="True" ShowInTaskbar="True" CanResize="False"
+        ShowActivated="False" Icon="/Assets/icon.ico" Background="Transparent">
+  <Border Background="White" BorderBrush="#2563EB" BorderThickness="2" CornerRadius="12" Padding="16" Margin="4">
+    <StackPanel Spacing="6">
+      <TextBlock x:Name="Header" Foreground="#2563EB" FontWeight="SemiBold" FontSize="13" />
+      <TextBlock x:Name="Patient" FontSize="22" FontWeight="Bold" TextWrapping="Wrap" />
+      <TextBlock x:Name="When" FontSize="17" />
+      <TextBlock x:Name="Detail" Foreground="#334155" TextWrapping="Wrap" />
+      <Button x:Name="Ok" Classes="accent" Content="知道了" HorizontalAlignment="Right" Padding="20,6" Margin="0,6,0,0" />
+    </StackPanel>
+  </Border>
+</Window>
