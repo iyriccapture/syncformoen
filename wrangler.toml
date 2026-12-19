@@ -1,5 +1,5 @@
 name = "syncformoen"
-main = "src/index.ts"
+main = "relay/src/index.ts"
 compatibility_date = "2026-12-01"
 
 # 正式網址：部署後在 Cloudflare 把 syncformoen.<你的網域> 綁到這個 Worker，

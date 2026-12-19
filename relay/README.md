@@ -8,17 +8,21 @@
 
 需要：Cloudflare 帳號（你的網域已經在上面）、這台電腦裝好 Node.js 22。
 
+設定檔 `wrangler.toml` 放在 **repo 根目錄**，Cloudflare 自動建置的「根目錄」欄位留空即可。
+repo 已經連上 Cloudflare Workers Builds 時，合併進 main 就會自動部署；
+只要在 Cloudflare 後台 → syncformoen → 設定 → 變數和機密，加一個機密 `ADMIN_TOKEN`（一組長密碼，之後「建立診所」時要用）。
+
+手動部署：
+
 ```bash
-cd relay
-npm install
-npx wrangler login                 # 開瀏覽器登入 Cloudflare
-npx wrangler secret put ADMIN_TOKEN # 輸入一組長密碼，之後「建立診所」時要用
+npx wrangler login                  # 在 repo 根目錄執行，開瀏覽器登入 Cloudflare
+npx wrangler secret put ADMIN_TOKEN # 輸入一組長密碼
 npx wrangler deploy
 ```
 
 部署完成後綁網域：到 Cloudflare 後台 → Workers & Pages → `syncformoen`
 → Settings → Domains & Routes → Add → Custom domain，填 `syncformoen.<你的網域>`。
-（也可以在 `wrangler.toml` 取消 `routes` 那幾行的註解，`wrangler deploy` 會自動綁。）
+（也可以在根目錄的 `wrangler.toml` 取消 `routes` 那幾行的註解，`wrangler deploy` 會自動綁。）
 
 確認：瀏覽器開 `https://syncformoen.<你的網域>/health`，看到 `{"ok":true}` 就成功了。
 
@@ -31,7 +35,7 @@ WebSocket 心跳由 Cloudflare 直接回覆，不會叫醒 Durable Object。
 npm test             # 核心邏輯單元測試
 npm run typecheck
 
-# 端對端：先在另一個終端機跑 npm run dev（需要 .dev.vars 裡有 ADMIN_TOKEN=dev-admin-token）
+# 端對端：先在另一個終端機跑 npm run dev（repo 根目錄的 .dev.vars 要有 ADMIN_TOKEN=dev-admin-token）
 RELAY_URL=http://127.0.0.1:8787 ADMIN_TOKEN=dev-admin-token npm run test:e2e
 ```
 
