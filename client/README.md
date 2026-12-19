@@ -4,6 +4,11 @@
 
 ## 同仁怎麼用
 
+**安裝**：執行 `SyncForMoen-Setup-*.exe`（不需要系統管理員權限）。會裝到 `%LOCALAPPDATA%\Programs\SyncForMoen`，
+建立開始功能表與桌面捷徑；更新時直接執行新版安裝檔即可，設定和紀錄會保留。
+解除安裝：Windows 設定 →「應用程式」→「連動軟體」。安裝檔用 [`installer/SyncForMoen.nsi`](installer/SyncForMoen.nsi)（NSIS）產生：
+`makensis -DVERSION=0.1.0 -DEXE=publish/SyncForMoen.exe -DOUT=SyncForMoen-Setup.exe installer/SyncForMoen.nsi`。
+
 1. 執行 `SyncForMoen.exe`。第一次會出現設定畫面。
 2. **整間診所的第一台**：選「建立新診所」，填電腦名稱、管理員密碼（部署中繼站時設定的 `ADMIN_TOKEN`）。
 3. **其他電腦**：在已設定好的電腦按「加入新電腦」取得配對碼，到新電腦選「加入診所」輸入配對碼（10 分鐘內有效、只能用一次）。
