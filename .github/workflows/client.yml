@@ -25,8 +25,8 @@ jobs:
         working-directory: relay
         run: |
           npm ci
-          echo "ADMIN_TOKEN=ci-admin-token" > .dev.vars
-          npx wrangler dev --port 8787 --ip 127.0.0.1 > wrangler.log 2>&1 &
+          echo "ADMIN_TOKEN=ci-admin-token" > ../.dev.vars
+          npm run dev -- --port 8787 --ip 127.0.0.1 > wrangler.log 2>&1 &
           for i in $(seq 1 90); do curl -sf http://127.0.0.1:8787/health && break; sleep 1; done
 
       - name: 測試（含端對端）
