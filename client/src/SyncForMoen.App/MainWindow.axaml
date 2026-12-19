@@ -1,8 +1,9 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:SyncForMoen.App"
+        xmlns:core="clr-namespace:SyncForMoen.Core;assembly=SyncForMoen.Core"
         x:Class="SyncForMoen.App.MainWindow"
-        Title="連動軟體" Width="820" Height="780" MinWidth="640" MinHeight="600"
+        Title="連動軟體" Width="1180" Height="800" MinWidth="960" MinHeight="620"
         WindowStartupLocation="CenterScreen" Icon="/Assets/icon.ico" Background="#F8FAFC">
   <Window.Resources>
     <DataTemplate x:Key="HistoryRowTemplate" x:DataType="local:HistoryRow">
@@ -15,6 +16,13 @@
       </Grid>
     </DataTemplate>
   </Window.Resources>
+  <Window.Styles>
+    <Style Selector="ToggleButton.session">
+      <Setter Property="Padding" Value="14,6" />
+      <Setter Property="MinWidth" Value="56" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+  </Window.Styles>
   <DockPanel Margin="20">
     <!-- 連線狀態 -->
     <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,16">
@@ -26,14 +34,68 @@
       <Button x:Name="AddPc" Grid.Column="2" Content="加入新電腦" />
     </Grid>
 
+    <!-- 時間線：日期＋診次，名單和紀錄一起跟著換 -->
+    <Border DockPanel.Dock="Top" Classes="card" Padding="12,8" Margin="0,0,0,12">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+        <Button x:Name="PrevDay" Content="◀" ToolTip.Tip="前一天" Padding="10,6" />
+        <CalendarDatePicker x:Name="TimelineDate" Grid.Column="1" Width="190" Margin="6,0" SelectedDateFormat="Custom" CustomDateFormatString="yyyy/M/d（ddd）" />
+        <Button x:Name="NextDay" Grid.Column="2" Content="▶" ToolTip.Tip="後一天" Padding="10,6" />
+        <Button x:Name="Today" Grid.Column="3" Content="今天" Margin="6,0,0,0" />
+        <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="4">
+          <TextBlock Text="診次" VerticalAlignment="Center" Foreground="#475569" Margin="0,0,8,0" />
+          <ToggleButton x:Name="SessionAll" Classes="session" Content="全部" />
+          <ToggleButton x:Name="SessionMorning" Classes="session" Content="早診" />
+          <ToggleButton x:Name="SessionAfternoon" Classes="session" Content="午診" />
+          <ToggleButton x:Name="SessionEvening" Classes="session" Content="晚診" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid ColumnDefinitions="320,16,*">
+    <!-- 今天的掛號名單 -->
+    <Border Classes="card" Padding="12">
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+          <TextBlock x:Name="RosterHeader" Text="名單" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
+          <TextBlock x:Name="RosterUpdated" Grid.Column="1" Foreground="#94A3B8" FontSize="12" VerticalAlignment="Center" />
+        </Grid>
+        <ComboBox x:Name="DoctorFilter" DockPanel.Dock="Top" HorizontalAlignment="Stretch" Margin="0,0,0,6" />
+        <TextBox x:Name="RosterSearch" DockPanel.Dock="Top" Watermark="找姓名或病編" Margin="0,0,0,6" />
+        <TextBlock x:Name="RosterEmpty" DockPanel.Dock="Top" Foreground="#94A3B8" TextWrapping="Wrap" Margin="4,8" />
+        <ListBox x:Name="RosterList" Background="Transparent">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="core:RosterEntry">
+              <StackPanel Margin="0,2">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Detail}" Foreground="#64748B" FontSize="12" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+
+    <DockPanel Grid.Column="2">
     <!-- 輸入下次預約 -->
     <Border DockPanel.Dock="Top" Classes="card">
       <StackPanel Spacing="12">
         <TextBlock Classes="h1" Text="下次預約通知" />
         <Grid ColumnDefinitions="2*,12,*">
           <StackPanel>
-            <TextBlock Classes="label" Text="病人姓名" />
-            <TextBox x:Name="PatientName" MaxLength="50" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="label" Text="病人姓名" />
+            </Grid>
+            <AutoCompleteBox x:Name="PatientName" MaxLength="50" MinimumPrefixLength="1" FilterMode="Custom" MaxDropDownHeight="320"
+                             Watermark="打字搜尋今天的掛號名單（姓名或病編）">
+              <AutoCompleteBox.ItemTemplate>
+                <DataTemplate x:DataType="core:RosterPatient">
+                  <StackPanel Margin="0,2">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Detail}" Foreground="#64748B" FontSize="12" />
+                  </StackPanel>
+                </DataTemplate>
+              </AutoCompleteBox.ItemTemplate>
+            </AutoCompleteBox>
           </StackPanel>
           <StackPanel Grid.Column="2">
             <TextBlock Classes="label" Text="病編（選填）" />
@@ -87,29 +149,24 @@
       </StackPanel>
     </Border>
 
-    <!-- 紀錄：選日期看那天送出和收到的 -->
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" Margin="0,20,0,8">
-      <TextBlock Text="紀錄" FontWeight="SemiBold" VerticalAlignment="Center" />
-      <Button x:Name="PrevDay" Grid.Column="2" Content="◀" ToolTip.Tip="前一天" Padding="10,6" />
-      <CalendarDatePicker x:Name="HistoryDate" Grid.Column="3" Width="190" Margin="6,0" SelectedDateFormat="Custom" CustomDateFormatString="yyyy/M/d（ddd）" />
-      <Button x:Name="NextDay" Grid.Column="4" Content="▶" ToolTip.Tip="後一天" Padding="10,6" />
-      <Button x:Name="Today" Grid.Column="5" Content="今天" Margin="6,0,0,0" />
-    </Grid>
-    <Grid ColumnDefinitions="*,12,*">
+    <!-- 紀錄：時間線那一天、那個診次送出和收到的 -->
+    <Grid ColumnDefinitions="*,12,*" Margin="0,12,0,0">
       <Border Classes="card" Padding="8">
         <DockPanel>
           <TextBlock x:Name="SentHeader" DockPanel.Dock="Top" Text="送出" FontWeight="SemiBold" Foreground="#15803D" Margin="8,4" />
-          <TextBlock x:Name="SentEmpty" DockPanel.Dock="Top" Text="這天沒有送出" Foreground="#94A3B8" Margin="8,4" />
+          <TextBlock x:Name="SentEmpty" DockPanel.Dock="Top" Text="沒有送出紀錄" Foreground="#94A3B8" Margin="8,4" />
           <ListBox x:Name="Sent" Background="Transparent" ItemTemplate="{StaticResource HistoryRowTemplate}" />
         </DockPanel>
       </Border>
       <Border Grid.Column="2" Classes="card" Padding="8">
         <DockPanel>
           <TextBlock x:Name="ReceivedHeader" DockPanel.Dock="Top" Text="收到" FontWeight="SemiBold" Foreground="#1D4ED8" Margin="8,4" />
-          <TextBlock x:Name="ReceivedEmpty" DockPanel.Dock="Top" Text="這天沒有收到" Foreground="#94A3B8" Margin="8,4" />
+          <TextBlock x:Name="ReceivedEmpty" DockPanel.Dock="Top" Text="沒有收到紀錄" Foreground="#94A3B8" Margin="8,4" />
           <ListBox x:Name="Received" Background="Transparent" ItemTemplate="{StaticResource HistoryRowTemplate}" />
         </DockPanel>
       </Border>
+    </Grid>
+    </DockPanel>
     </Grid>
   </DockPanel>
 </Window>

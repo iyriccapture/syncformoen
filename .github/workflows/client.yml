@@ -2,9 +2,9 @@ name: client
 
 on:
   push:
-    paths: ["client/**", "relay/**", ".github/workflows/client.yml"]
+    paths: ["client/**", "relay/**", "extension/**", ".github/workflows/client.yml"]
   pull_request:
-    paths: ["client/**", "relay/**", ".github/workflows/client.yml"]
+    paths: ["client/**", "relay/**", "extension/**", ".github/workflows/client.yml"]
 
 jobs:
   windows:
