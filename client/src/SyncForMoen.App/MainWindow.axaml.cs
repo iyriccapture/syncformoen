@@ -14,6 +14,9 @@ public partial class MainWindow : Window
     private readonly Roster _roster;
     private ConnectionState _state = ConnectionState.Connecting;
 
+    /// <summary>有人在主畫面切換「這台要跳通知」。</summary>
+    public event Action<bool>? PopupChanged;
+
     // 設計工具用
     public MainWindow() : this(null!, null!, null!, null!) { }
 
@@ -36,7 +39,16 @@ public partial class MainWindow : Window
         };
         RefreshRoster();
 
-        DeviceLabel.Text = "這台電腦：" + config.DeviceName;
+        PopupToggle.IsChecked = store.PopupEnabled;
+        ShowDeviceLabel();
+        PopupToggle.IsCheckedChanged += (_, _) =>
+        {
+            var on = PopupToggle.IsChecked == true;
+            if (on == _store.PopupEnabled) return;
+            _store.PopupEnabled = on;
+            ShowDeviceLabel();
+            PopupChanged?.Invoke(on);
+        };
         NextDate.SelectedDate = DateTime.Today.AddDays(7);
         ModeDate.IsCheckedChanged += (_, _) => ShowWhenMode();
         AfterAmount.ValueChanged += (_, _) => ShowAfterDate();
@@ -73,6 +85,9 @@ public partial class MainWindow : Window
     }
 
     private ClinicSession? _session;
+
+    private void ShowDeviceLabel() =>
+        DeviceLabel.Text = "這台電腦：" + _config.DeviceName + (_store.PopupEnabled ? "" : "（不跳通知，收到的記在下方「收到」）");
 
     private DateOnly TimelineDay => DateOnly.FromDateTime(TimelineDate.SelectedDate ?? DateTime.Today);
 

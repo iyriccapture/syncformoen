@@ -6,8 +6,8 @@ namespace SyncForMoen.App;
 
 public partial class SetupWindow : Window
 {
-    /// <summary>設定完成：這台電腦的設定，以及（加入時）要從哪個流水號開始收。</summary>
-    public event Action<DeviceConfig, long?>? Completed;
+    /// <summary>設定完成：這台電腦的設定、（加入時）要從哪個流水號開始收、這台要不要跳通知。</summary>
+    public event Action<DeviceConfig, long?, bool>? Completed;
 
     public SetupWindow()
     {
@@ -15,6 +15,7 @@ public partial class SetupWindow : Window
         RelayUrl.Text = BuildDefaults.RelayUrl;
         JoinMode.IsCheckedChanged += (_, _) => ToggleMode();
         Done.Click += OnDone;
+        ToggleMode();
     }
 
     private void ToggleMode()
@@ -22,6 +23,8 @@ public partial class SetupWindow : Window
         var join = JoinMode.IsChecked == true;
         JoinPanel.IsVisible = join;
         CreatePanel.IsVisible = !join;
+        // 第一台（建立新診所）通常是櫃檯，預設跳通知；後來加入的電腦預設不跳。
+        PopupOn.IsChecked = !join;
     }
 
     private async void OnDone(object? sender, RoutedEventArgs e)
@@ -49,7 +52,7 @@ public partial class SetupWindow : Window
                 config = await api.CreateClinicAsync(url, AdminToken.Text, name);
             }
             config.Save(App.ConfigPath);
-            Completed?.Invoke(config, startSeq);
+            Completed?.Invoke(config, startSeq, PopupOn.IsChecked == true);
         }
         catch (RelayApiException ex) { ShowError(ex.Message); }
         catch (Exception ex) { ShowError("設定失敗：" + ex.Message); }

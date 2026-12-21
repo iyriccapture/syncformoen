@@ -8,7 +8,7 @@
     <ApplicationIcon>Assets/icon.ico</ApplicationIcon>
     <AssemblyName>SyncForMoen</AssemblyName>
     <Product>連動軟體</Product>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
