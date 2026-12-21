@@ -92,6 +92,12 @@ public partial class App : Application
         });
 
         _roster.Changed += () => Dispatcher.UIThread.Post(_main.RefreshRoster);
+        // 名單即時同步：這台讀到新名單就分享出去；其他電腦分享的併進來
+        _roster.LocalChanged += () =>
+        {
+            if (_roster.LocalShare(config.DeviceName) is { } share) _ = _connection.ShareRosterAsync(share);
+        };
+        _connection.RosterReceived += (from, share) => _roster.SetRemote(from, share);
         RosterHostSetup.Ensure(_log.Write);
         _rosterServer = new RosterPipeServer(RosterPipe.PipeName(DataDir), _roster);
         _rosterServer.Start();

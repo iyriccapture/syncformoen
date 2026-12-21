@@ -2,7 +2,7 @@
 // 斷線自動重連（1、2、4… 秒，最長 30 秒），重連後先補收漏掉的通知、再送待送匣。
 // 平板螢幕關掉時瀏覽器常會切斷連線；回到畫面或網路恢復時立刻重連並補收。
 
-import { KIND_APPT, decryptBody, encryptBody, noticeFromBytes, noticeToBytes, validateNotice } from "./core.js";
+import { KIND_APPT, KIND_ROSTER, decryptBody, encryptBody, noticeFromBytes, noticeToBytes, rosterFromBytes, validateNotice } from "./core.js";
 
 const PING_MS = 20_000;
 const DEAD_MS = 45_000;
@@ -192,6 +192,18 @@ export class RelayConnection extends EventTarget {
         // 歡迎訊息之前推來的即時通知先不處理：補送會依序再送一次。
         if (this.welcomed) await this.handleMessage(ws, m);
         break;
+      case "roster": {
+        // 診所電腦即時分享的掛號名單
+        if (m.from === this.config.deviceId) break;
+        let roster = null;
+        try {
+          roster = rosterFromBytes(await decryptBody(this.config.key, this.config.clinicId, KIND_ROSTER, m.body));
+        } catch (e) {
+          this.log("could not read roster: " + e.name);
+        }
+        if (roster) this.dispatchEvent(new CustomEvent("roster", { detail: { from: m.from, roster } }));
+        break;
+      }
       case "puback":
         await this.store.markPublished(m.id, m.seq);
         this.dispatchEvent(new CustomEvent("published", { detail: { id: m.id, seq: m.seq } }));

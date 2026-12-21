@@ -163,6 +163,15 @@ export class ClinicHub extends DurableObject<Env> {
             for (const msg of batch) send(ws, { t: "msg", ...msg });
             after = batch[batch.length - 1].seq;
           }
+          // 再給它每台電腦最新的掛號名單（自己的除外）
+          for (const r of this.hub.rosters()) if (r.from !== deviceId) send(ws, { t: "roster", ...r });
+          break;
+        }
+        case "roster": {
+          // 電腦端偵測到的掛號名單（加密），只留最新一份，即時轉給其他連線中的裝置（主要是平板）
+          const share = this.hub.setRoster(deviceId, m.body);
+          const out = { t: "roster", ...share };
+          for (const peer of this.ctx.getWebSockets()) if (peer !== ws) send(peer, out);
           break;
         }
         case "pub": {

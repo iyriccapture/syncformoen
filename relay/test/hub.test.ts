@@ -133,3 +133,36 @@ describe("Hub", () => {
     await expect(hub.addDevice("x".repeat(41))).rejects.toThrow("bad_name");
   });
 });
+
+describe("掛號名單", () => {
+  it("每台電腦只留最新一份，撤銷的電腦不給", async () => {
+    let t = 1_000_000;
+    const { hub, a, b } = await clinic(() => t);
+    hub.setRoster(a.deviceId, "r1");
+    t += 1000;
+    hub.setRoster(a.deviceId, "r2");
+    hub.setRoster(b.deviceId, "rb");
+    expect(hub.rosters()).toEqual([
+      { from: a.deviceId, ts: 1_001_000, body: "r2" },
+      { from: b.deviceId, ts: 1_001_000, body: "rb" },
+    ]);
+    hub.revokeDevice(b.deviceId);
+    expect(hub.rosters().map((r) => r.body)).toEqual(["r2"]);
+  });
+
+  it("超過一天的名單不再給；空的或太大的拒收", async () => {
+    let t = 1_000_000;
+    const { hub, a } = await clinic(() => t);
+    hub.setRoster(a.deviceId, "r1");
+    t += 24 * 60 * 60 * 1000 + 1;
+    expect(hub.rosters()).toEqual([]);
+    expect(() => hub.setRoster(a.deviceId, "")).toThrow("bad_body");
+    expect(() => hub.setRoster(a.deviceId, "x".repeat(512 * 1024 + 1))).toThrow("bad_body");
+  });
+
+  it("名單不佔流水號", async () => {
+    const { hub, a } = await clinic();
+    hub.setRoster(a.deviceId, "r1");
+    expect(hub.latestSeq()).toBe(0);
+  });
+});
