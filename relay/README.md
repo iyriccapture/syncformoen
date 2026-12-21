@@ -59,6 +59,9 @@ RELAY_URL=http://127.0.0.1:8787 ADMIN_TOKEN=dev-admin-token npm run test:e2e
 
 ### WebSocket `GET /ws`（標頭 `Authorization: Bearer <電腦憑證>`）
 
+瀏覽器（網頁版）不能帶標頭，改用子協定：`new WebSocket(url, ["syncformoen", "cred.<電腦憑證>"])`，
+中繼站回應 `Sec-WebSocket-Protocol: syncformoen`。
+
 | 方向 | 訊息 | 說明 |
 | --- | --- | --- |
 | 電腦 → | `{"t":"hello","lastSeq":N}` | 連上後第一句。中繼站回 `welcome`，再補送 N 之後的所有通知 |

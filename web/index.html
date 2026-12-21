@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563EB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="連動軟體" />
+  <title>連動軟體</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- 第一次：輸入配對碼加入診所 -->
+  <main id="setup" class="setup" hidden>
+    <div class="card setup-card">
+      <img src="/icon-192.png" alt="" width="64" height="64" />
+      <h1>連動軟體・平板版</h1>
+      <ol class="steps">
+        <li>到已經在用的診所電腦，按右上角「<b>加入新電腦</b>」。</li>
+        <li>把電腦畫面上的 8 碼配對碼輸入下面（10 分鐘內有效）。</li>
+      </ol>
+      <form id="joinForm" autocomplete="off">
+        <label>配對碼
+          <input id="joinCode" class="code" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EF23" maxlength="12" required />
+        </label>
+        <label>這台平板的名稱
+          <input id="joinName" maxlength="40" placeholder="例如：櫃檯平板、二診平板" required />
+        </label>
+        <details class="advanced">
+          <summary>進階設定</summary>
+          <label>中繼站網址
+            <input id="joinRelay" inputmode="url" spellcheck="false" />
+          </label>
+        </details>
+        <p id="joinMessage" class="message" role="status"></p>
+        <button id="joinButton" class="accent big" type="submit">加入診所</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- 主畫面 -->
+  <main id="app" class="app" hidden>
+    <header class="topbar">
+      <span id="stateDot" class="dot"></span>
+      <div class="state">
+        <div id="stateLabel" class="state-label">連線中…</div>
+        <div id="deviceLabel" class="muted small"></div>
+      </div>
+      <label class="switch" title="打勾：收到通知會跳出來並發出聲音。不勾：不跳，但一樣記在「收到」那欄。">
+        <input id="popupToggle" type="checkbox" />
+        <span>這台要跳通知</span>
+      </label>
+      <button id="menuButton" class="ghost" aria-haspopup="true" aria-expanded="false">設定</button>
+      <div id="menu" class="menu" hidden>
+        <label class="menu-item"><input id="wakeToggle" type="checkbox" /> 螢幕保持常亮</label>
+        <button id="systemNotifyButton" class="menu-item" type="button">開啟系統通知</button>
+        <button id="testSoundButton" class="menu-item" type="button">測試提示音</button>
+        <button id="leaveButton" class="menu-item danger" type="button">離開這間診所…</button>
+      </div>
+    </header>
+
+    <div id="hint" class="hint" hidden></div>
+
+    <!-- 時間線：日期＋診次，紀錄跟著換 -->
+    <section class="card timeline">
+      <button id="prevDay" class="ghost" aria-label="前一天">◀</button>
+      <input id="timelineDate" type="date" />
+      <button id="nextDay" class="ghost" aria-label="後一天">▶</button>
+      <button id="todayButton" class="ghost">今天</button>
+      <div class="spacer"></div>
+      <div class="session-group">
+      <span class="muted">診次</span>
+      <div class="segmented" id="sessions" role="radiogroup">
+        <button data-session="all" class="on">全部</button>
+        <button data-session="morning">早診</button>
+        <button data-session="afternoon">午診</button>
+        <button data-session="evening">晚診</button>
+      </div>
+      </div>
+    </section>
+
+    <!-- 輸入下次預約 -->
+    <section class="card">
+      <h2>下次預約通知</h2>
+      <form id="noticeForm" autocomplete="off">
+        <div class="row">
+          <label class="grow2">病人姓名
+            <input id="patientName" maxlength="50" required />
+          </label>
+          <label class="grow1">病編（選填）
+            <input id="recordNo" maxlength="20" inputmode="numeric" />
+          </label>
+        </div>
+        <div class="row">
+          <div class="grow2 field">
+            <div class="field-head">
+              <span>下次預約</span>
+              <div class="segmented small" id="whenMode">
+                <button type="button" data-mode="date" class="on">指定日期</button>
+                <button type="button" data-mode="after">幾週／幾個月後</button>
+              </div>
+            </div>
+            <input id="nextDate" type="date" />
+            <div id="afterPanel" class="after" hidden>
+              <button type="button" class="ghost step" id="afterMinus" aria-label="減一">−</button>
+              <input id="afterAmount" type="number" min="1" max="104" value="1" inputmode="numeric" />
+              <button type="button" class="ghost step" id="afterPlus" aria-label="加一">＋</button>
+              <select id="afterUnit">
+                <option value="week">週</option>
+                <option value="month">個月</option>
+              </select>
+              <span>後</span>
+              <span id="afterDate" class="muted"></span>
+            </div>
+          </div>
+          <label class="grow1">時長（選填）
+            <select id="duration">
+              <option value="">不指定</option>
+              <option value="15">15 分鐘</option>
+              <option value="30">30 分鐘</option>
+              <option value="45">45 分鐘</option>
+              <option value="60">1 小時</option>
+              <option value="90">1 小時 30 分</option>
+              <option value="120">2 小時</option>
+              <option value="180">3 小時</option>
+            </select>
+          </label>
+        </div>
+        <label>內容（選填）
+          <textarea id="note" maxlength="500" rows="2" placeholder="例如：洗牙、拆線、看報告"></textarea>
+        </label>
+        <div class="row end">
+          <p id="formMessage" class="message grow2" role="status"></p>
+          <button id="sendButton" class="accent big" type="submit">送出通知</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 紀錄 -->
+    <section class="history">
+      <div class="card col">
+        <h3 id="sentHeader" class="sent">送出</h3>
+        <p id="sentEmpty" class="muted">沒有送出紀錄</p>
+        <ul id="sentList" class="list"></ul>
+      </div>
+      <div class="card col">
+        <h3 id="receivedHeader" class="received">收到</h3>
+        <p id="receivedEmpty" class="muted">沒有收到紀錄</p>
+        <ul id="receivedList" class="list"></ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- 收到通知 -->
+  <div id="popup" class="popup-backdrop" hidden>
+    <div class="popup" role="alertdialog" aria-labelledby="popupPatient">
+      <div id="popupHeader" class="popup-header"></div>
+      <div id="popupPatient" class="popup-patient"></div>
+      <div id="popupWhen" class="popup-when"></div>
+      <div id="popupDetail" class="popup-detail"></div>
+      <div class="popup-foot">
+        <span id="popupMore" class="muted"></span>
+        <button id="popupOk" class="accent big">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
