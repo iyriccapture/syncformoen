@@ -43,6 +43,13 @@ public sealed class LocalStore : IDisposable
         set => SetKv("popup_enabled", value ? "1" : "0");
     }
 
+    /// <summary>這台電腦用「診間精簡版」（右上角小視窗）還是完整主畫面。下次開程式沿用。</summary>
+    public bool CompactMode
+    {
+        get => GetKv("compact_mode") == "1";
+        set => SetKv("compact_mode", value ? "1" : "0");
+    }
+
     /// <summary>「幾週後」快捷鍵，例如「1-4週, 4-6週, 3個月」。沒設定過就用預設。</summary>
     public string AfterPicks
     {

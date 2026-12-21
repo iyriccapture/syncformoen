@@ -17,6 +17,10 @@ public partial class MainWindow : Window
 
     /// <summary>有人在主畫面切換「這台要跳通知」。</summary>
     public event Action<bool>? PopupChanged;
+    /// <summary>按「診間精簡版」。</summary>
+    public event Action? CompactRequested;
+    /// <summary>快捷鍵改過了（精簡版也要跟著換）。</summary>
+    public event Action? PicksChanged;
 
     // 設計工具用
     public MainWindow() : this(null!, null!, null!, null!) { }
@@ -64,9 +68,12 @@ public partial class MainWindow : Window
         BuildPicks();
         EditPicks.Click += async (_, _) =>
         {
-            if (await new QuickPicksWindow(_store).ShowDialog<bool>(this)) BuildPicks();
+            if (!await new QuickPicksWindow(_store).ShowDialog<bool>(this)) return;
+            BuildPicks();
+            PicksChanged?.Invoke();
         };
         CopyExtPath.Click += OnCopyExtensionPath;
+        CompactMode.Click += (_, _) => CompactRequested?.Invoke();
         ToolTip.SetTip(CopyExtPath, "複製這台電腦的 Cent 擴充功能資料夾：\n" + ExtensionPathText +
             "\n在 Cent 的擴充功能頁按「載入未封裝項目」，貼上這個路徑。");
 

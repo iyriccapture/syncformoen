@@ -1,0 +1,64 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="clr-namespace:SyncForMoen.Core;assembly=SyncForMoen.Core"
+        x:Class="SyncForMoen.App.CompactWindow"
+        Title="連動軟體（精簡）" SizeToContent="WidthAndHeight" CanResize="False"
+        WindowDecorations="None" Topmost="True" ShowInTaskbar="True"
+        Icon="/Assets/icon.ico" Background="Transparent">
+  <Window.Styles>
+    <Style Selector="Button.pick">
+      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="MinWidth" Value="48" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.pick.on">
+      <Setter Property="Background" Value="#DBEAFE" />
+      <Setter Property="BorderBrush" Value="#3B82F6" />
+      <Setter Property="Foreground" Value="#1D4ED8" />
+    </Style>
+    <Style Selector="Button.bar">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="#1D4ED8" />
+    </Style>
+  </Window.Styles>
+  <Border Background="White" BorderBrush="#2563EB" BorderThickness="2" CornerRadius="10" Margin="2" ClipToBounds="True">
+    <StackPanel>
+      <!-- 一條：可以拖、點一下打開 -->
+      <Grid x:Name="Bar" ColumnDefinitions="Auto,*,Auto,Auto,Auto" Background="#EFF6FF" Height="34">
+        <Ellipse x:Name="StateDot" Width="10" Height="10" Fill="#94A3B8" Margin="10,0,6,0" VerticalAlignment="Center" />
+        <TextBlock x:Name="BarTitle" Grid.Column="1" Text="連動軟體" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" />
+        <Button x:Name="Toggle" Grid.Column="2" Classes="bar" Content="▾ 打開" />
+        <Button x:Name="Full" Grid.Column="3" Classes="bar" Content="完整版" ToolTip.Tip="換回完整的主畫面" />
+        <Button x:Name="HideButton" Grid.Column="4" Classes="bar" Content="✕" Foreground="#64748B" ToolTip.Tip="收起來（程式繼續在背景收通知）" />
+      </Grid>
+      <!-- 精簡版表單 -->
+      <StackPanel x:Name="Panel" Width="360" Margin="12,10,12,12" Spacing="8" IsVisible="False">
+        <AutoCompleteBox x:Name="PatientName" MaxLength="50" MinimumPrefixLength="1" FilterMode="Custom" MaxDropDownHeight="260"
+                         PlaceholderText="病人姓名或病編">
+          <AutoCompleteBox.ItemTemplate>
+            <DataTemplate x:DataType="core:RosterPatient">
+              <StackPanel Margin="0,2">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Detail}" Foreground="#64748B" FontSize="12" />
+              </StackPanel>
+            </DataTemplate>
+          </AutoCompleteBox.ItemTemplate>
+        </AutoCompleteBox>
+        <TextBlock Text="下次預約" Foreground="#475569" FontSize="13" />
+        <WrapPanel x:Name="AfterPicks" ItemSpacing="6" LineSpacing="6" />
+        <CalendarDatePicker x:Name="NextDate" HorizontalAlignment="Stretch" PlaceholderText="或指定日期"
+                            SelectedDateFormat="Custom" CustomDateFormatString="yyyy/M/d（ddd）" />
+        <TextBlock Text="時長" Foreground="#475569" FontSize="13" />
+        <WrapPanel x:Name="DurationPicks" ItemSpacing="6" LineSpacing="6" />
+        <TextBox x:Name="Note" PlaceholderText="內容（選填）" MaxLength="500" />
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock x:Name="Message" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="13" Margin="0,0,8,0" />
+          <Button x:Name="Send" Grid.Column="1" Classes="accent" Content="送出" Padding="22,8" IsDefault="True" />
+        </Grid>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

@@ -1,0 +1,201 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using SyncForMoen.Core;
+
+namespace SyncForMoen.App;
+
+/// <summary>
+/// 診間用的精簡版：釘在螢幕右上角、永遠在最上層。平常縮成一條，點一下打開，
+/// 只有「病人、下次預約、時長、內容、送出」；按「完整版」換回主畫面。
+/// </summary>
+public partial class CompactWindow : Window
+{
+    private readonly DeviceConfig _config = null!;
+    private readonly LocalStore _store = null!;
+    private readonly RelayConnection _connection = null!;
+    private readonly Roster _roster = null!;
+    private ConnectionState _state = ConnectionState.Connecting;
+    private AfterInterval? _after;
+    private int? _duration;
+    private bool _moved;
+
+    /// <summary>按「完整版」。</summary>
+    public event Action? FullRequested;
+    /// <summary>送出一則通知後（讓主畫面更新紀錄）。</summary>
+    public event Action? Sent;
+
+    // 設計工具用
+    public CompactWindow() => InitializeComponent();
+
+    public CompactWindow(DeviceConfig config, LocalStore store, RelayConnection connection, Roster roster) : this()
+    {
+        _config = config;
+        _store = store;
+        _connection = connection;
+        _roster = roster;
+
+        PatientName.ItemFilter = (query, item) => item is RosterPatient p &&
+            (Roster.Fold(p.Name).Contains(Roster.Fold(query), StringComparison.Ordinal) ||
+             Roster.Fold(p.RecordNo).Contains(Roster.Fold(query), StringComparison.Ordinal));
+        RefreshRoster();
+        BuildPicks();
+        NextDate.SelectedDateChanged += (_, _) =>
+        {
+            if (NextDate.SelectedDate is not null) { _after = null; MarkPicks(); }
+        };
+
+        Toggle.Click += (_, _) => SetOpen(!Panel.IsVisible);
+        Full.Click += (_, _) => FullRequested?.Invoke();
+        HideButton.Click += (_, _) => Hide();
+        Send.Click += OnSend;
+        // 拖那一條可以移動；只是點一下就打開／收起。
+        Bar.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+            var start = Position;
+            BeginMoveDrag(e);
+            if (Position != start) _moved = true;
+            else SetOpen(!Panel.IsVisible);
+        };
+        SizeChanged += (_, _) => { if (!_moved) PinTopRight(); };
+        Opened += (_, _) => PinTopRight();
+        Closing += (_, e) =>
+        {
+            // 和主畫面一樣，X 只是收起來。
+            if (_allowClose) return;
+            e.Cancel = true;
+            Hide();
+        };
+    }
+
+    private bool _allowClose;
+
+    public void CloseForExit()
+    {
+        _allowClose = true;
+        Close();
+    }
+
+    public void SetOpen(bool open)
+    {
+        Panel.IsVisible = open;
+        Toggle.Content = open ? "▴ 縮小" : "▾ 打開";
+        if (open) PatientName.Focus();
+    }
+
+    /// <summary>貼到主螢幕工作區的右上角。</summary>
+    public void PinTopRight()
+    {
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen is null) return;
+        var area = screen.WorkingArea;
+        var width = (int)(Bounds.Width * screen.Scaling);
+        Position = new PixelPoint(area.Right - width - (int)(8 * screen.Scaling), area.Y + (int)(8 * screen.Scaling));
+    }
+
+    public void ShowState(ConnectionState s)
+    {
+        _state = s;
+        StateDot.Fill = new SolidColorBrush(Color.Parse(s == ConnectionState.Connected ? "#16A34A" : s == ConnectionState.Connecting ? "#F59E0B" : "#94A3B8"));
+        ToolTip.SetTip(StateDot, MainWindow.StateText(s));
+    }
+
+    public void ShowProblem(string message) => Say(message, Brushes.Firebrick);
+
+    public void RefreshRoster() => PatientName.ItemsSource = _roster.Patients;
+
+    /// <summary>快捷鍵和完整版共用同一份設定。</summary>
+    public void BuildPicks()
+    {
+        AfterPicks.Children.Clear();
+        foreach (var a in QuickPicks.ParseAfter(_store.AfterPicks).Items)
+        {
+            var b = new Button { Content = a.ShortText, Tag = a, Classes = { "pick" } };
+            b.Click += (_, _) => { _after = a; NextDate.SelectedDate = null; MarkPicks(); };
+            AfterPicks.Children.Add(b);
+        }
+        DurationPicks.Children.Clear();
+        foreach (var m in QuickPicks.ParseDurations(_store.DurationPicks).Items)
+        {
+            var b = new Button { Content = QuickPicks.DurationButton(m), Tag = m, Classes = { "pick" } };
+            b.Click += (_, _) => { _duration = _duration == m ? null : m; MarkPicks(); };
+            DurationPicks.Children.Add(b);
+        }
+        if (_after is not null && !AfterPicks.Children.Any(c => Equals(c.Tag, _after))) _after = null;
+        if (_duration is { } d && !DurationPicks.Children.Any(c => Equals(c.Tag, d))) _duration = null;
+        MarkPicks();
+    }
+
+    private void MarkPicks()
+    {
+        foreach (var b in AfterPicks.Children.OfType<Button>()) b.Classes.Set("on", Equals(b.Tag, _after));
+        foreach (var b in DurationPicks.Children.OfType<Button>()) b.Classes.Set("on", b.Tag is int m && m == _duration);
+    }
+
+    private async void OnSend(object? sender, RoutedEventArgs e)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        DateOnly date;
+        DateOnly? dateTo = null;
+        if (_after is { } a)
+        {
+            date = a.From(today);
+            dateTo = a.IsRange ? a.LastDate(today) : null;
+        }
+        else if (NextDate.SelectedDate is { } picked) date = DateOnly.FromDateTime(picked);
+        else
+        {
+            ShowProblem("請按「幾週後」或選日期");
+            return;
+        }
+        var patient = PatientName.SelectedItem as RosterPatient;
+        var notice = new AppointmentNotice
+        {
+            PatientName = PatientName.Text?.Trim() ?? "",
+            RecordNo = patient is { RecordNo.Length: > 0 } && patient.Name == PatientName.Text?.Trim() ? patient.RecordNo : null,
+            NextDate = date,
+            NextDateTo = dateTo,
+            After = _after,
+            DurationMinutes = _duration,
+            Note = string.IsNullOrWhiteSpace(Note.Text) ? null : Note.Text.Trim(),
+            SenderName = _config.DeviceName,
+            CreatedAt = DateTimeOffset.Now,
+        };
+        if (notice.Validate() is { } error)
+        {
+            ShowProblem(error);
+            return;
+        }
+        Send.IsEnabled = false;
+        try
+        {
+            await _connection.SendAsync(notice);
+            PatientName.Text = Note.Text = "";
+            PatientName.SelectedItem = null;
+            NextDate.SelectedDate = null;
+            _after = null;
+            _duration = null;
+            MarkPicks();
+            Say(_state == ConnectionState.Connected ? $"已送出 {notice.PatientName}" : $"已存下 {notice.PatientName}，連線恢復後自動送出", Brushes.SeaGreen);
+            Sent?.Invoke();
+            PatientName.Focus();
+        }
+        catch (Exception ex)
+        {
+            ShowProblem("送出失敗：" + ex.Message);
+        }
+        finally
+        {
+            Send.IsEnabled = true;
+        }
+    }
+
+    private void Say(string text, IBrush brush)
+    {
+        Message.Text = text;
+        Message.Foreground = brush;
+    }
+}

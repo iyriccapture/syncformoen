@@ -284,11 +284,14 @@ public class RangeAndQuickPickTests
         {
             Assert.Equal(QuickPicks.DefaultAfter, s.AfterPicks);
             Assert.Equal(QuickPicks.DefaultDurations, s.DurationPicks);
+            Assert.False(s.CompactMode);
+            s.CompactMode = true;
             s.AfterPicks = "2-3週";
             s.DurationPicks = "20, 40";
         }
         using var again = new LocalStore(path);
         Assert.Equal("2-3週", again.AfterPicks);
         Assert.Equal("20, 40", again.DurationPicks);
+        Assert.True(again.CompactMode);
     }
 }

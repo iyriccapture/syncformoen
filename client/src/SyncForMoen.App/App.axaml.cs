@@ -18,6 +18,7 @@ public partial class App : Application
     private readonly Roster _roster = new();
     private RosterPipeServer? _rosterServer;
     private MainWindow? _main;
+    private CompactWindow? _compact;
     private TrayIcon? _tray;
     private bool _exiting;
 
@@ -32,6 +33,7 @@ public partial class App : Application
         {
             _desktop = desktop;
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            SingleInstance.ShowRequested += () => Dispatcher.UIThread.Post(ShowFront);
             _log = new FileLog(Path.Combine(DataDir, "logs"));
             _log.Write("app start " + typeof(App).Assembly.GetName().Version);
 
@@ -81,9 +83,17 @@ public partial class App : Application
         };
         _desktop.MainWindow = _main;
 
-        _connection.StateChanged += s => Dispatcher.UIThread.Post(() => { _main.ShowState(s); UpdateTray(s); });
+        // 診間精簡版：右上角的小視窗，和主畫面共用連線、名單、快捷鍵。
+        var compact = new CompactWindow(config, _store, _connection, _roster);
+        _compact = compact;
+        compact.FullRequested += () => SwitchMode(false);
+        compact.Sent += _main.RefreshHistory;
+        _main.CompactRequested += () => SwitchMode(true);
+        _main.PicksChanged += compact.BuildPicks;
+
+        _connection.StateChanged += s => Dispatcher.UIThread.Post(() => { _main.ShowState(s); compact.ShowState(s); UpdateTray(s); });
         _connection.Published += (_, _) => Dispatcher.UIThread.Post(_main.RefreshHistory);
-        _connection.Problem += msg => Dispatcher.UIThread.Post(() => _main.ShowProblem(msg));
+        _connection.Problem += msg => Dispatcher.UIThread.Post(() => { _main.ShowProblem(msg); compact.ShowProblem(msg); });
         _connection.NoticeReceived += n => Dispatcher.UIThread.Post(() =>
         {
             // 通知已經記進「收到」紀錄；只有開了「這台要跳通知」的電腦才跳視窗、發聲音。
@@ -91,7 +101,7 @@ public partial class App : Application
             _main.RefreshHistory();
         });
 
-        _roster.Changed += () => Dispatcher.UIThread.Post(_main.RefreshRoster);
+        _roster.Changed += () => Dispatcher.UIThread.Post(() => { _main.RefreshRoster(); compact.RefreshRoster(); });
         // 名單即時同步：這台讀到新名單就分享出去；其他電腦分享的併進來
         _roster.LocalChanged += () =>
         {
@@ -104,7 +114,7 @@ public partial class App : Application
 
         SetupTray();
         if (OperatingSystem.IsWindows()) StartupRegistration.EnsureRegistered();
-        _main.Show();
+        ShowMain();
         _connection.Start();
     }
 
@@ -134,12 +144,45 @@ public partial class App : Application
     private static WindowIcon TrayImage(bool on) =>
         new(new Bitmap(AssetLoader.Open(new Uri($"avares://SyncForMoen/Assets/{(on ? "tray-on" : "tray-off")}.png"))));
 
+    /// <summary>再開一次程式時：還在設定就叫出設定視窗，否則叫出目前用的畫面。</summary>
+    private void ShowFront()
+    {
+        _log.Write("second launch: show window");
+        if (_main is null)
+        {
+            if (_desktop.MainWindow is { } w) { w.Show(); w.Activate(); }
+            return;
+        }
+        ShowMain();
+    }
+
+    /// <summary>叫出這台電腦目前用的畫面：精簡版或完整主畫面。</summary>
     private void ShowMain()
     {
-        if (_main is null) return;
+        if (_main is null || _store is null) return;
+        if (_store.CompactMode && _compact is not null)
+        {
+            _compact.Show();
+            _compact.Activate();
+            return;
+        }
         _main.Show();
         if (_main.WindowState == WindowState.Minimized) _main.WindowState = WindowState.Normal;
         _main.Activate();
+    }
+
+    private void SwitchMode(bool compact)
+    {
+        if (_store is null || _main is null || _compact is null) return;
+        _store.CompactMode = compact;
+        _log.Write("mode " + (compact ? "compact" : "full"));
+        if (compact)
+        {
+            _main.Hide();
+            _compact.SetOpen(true);
+        }
+        else _compact.Hide();
+        ShowMain();
     }
 
     private async Task ExitAsync()
@@ -148,6 +191,7 @@ public partial class App : Application
         _log.Write("app exit");
         if (_rosterServer is not null) await _rosterServer.DisposeAsync();
         if (_connection is not null) await _connection.DisposeAsync();
+        _compact?.CloseForExit();
         _store?.Dispose();
         _tray?.Dispose();
         _desktop.Shutdown();
