@@ -31,11 +31,35 @@
         <Ellipse x:Name="StateDot" Width="10" Height="10" Fill="#94A3B8" Margin="10,0,6,0" VerticalAlignment="Center" />
         <TextBlock x:Name="BarTitle" Grid.Column="1" Text="連動軟體" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" />
         <Button x:Name="Toggle" Grid.Column="2" Classes="bar" Content="▾ 打開" />
-        <Button x:Name="Full" Grid.Column="3" Classes="bar" Content="完整版" ToolTip.Tip="換回完整的主畫面" />
+        <Button x:Name="Full" Grid.Column="3" Classes="bar" Content="完整版" IsVisible="False" ToolTip.Tip="換回完整的主畫面" />
         <Button x:Name="HideButton" Grid.Column="4" Classes="bar" Content="✕" Foreground="#64748B" ToolTip.Tip="收起來（程式繼續在背景收通知）" />
       </Grid>
-      <!-- 精簡版表單 -->
-      <StackPanel x:Name="Panel" Width="360" Margin="12,10,12,12" Spacing="8" IsVisible="False">
+      <!-- 精簡版：左邊名單、右邊表單 -->
+      <Grid x:Name="Panel" ColumnDefinitions="240,Auto" IsVisible="False">
+      <DockPanel Height="400" Margin="12,10,0,12">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+          <TextBlock x:Name="RosterHeader" Text="名單" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <ComboBox x:Name="SessionFilter" Grid.Column="1" SelectedIndex="0" MinWidth="80">
+            <ComboBoxItem Content="全部" />
+            <ComboBoxItem Content="早診" />
+            <ComboBoxItem Content="午診" />
+            <ComboBoxItem Content="晚診" />
+          </ComboBox>
+        </Grid>
+        <TextBox x:Name="RosterSearch" DockPanel.Dock="Top" PlaceholderText="找姓名或病編" Margin="0,0,0,6" />
+        <TextBlock x:Name="RosterEmpty" DockPanel.Dock="Top" Foreground="#94A3B8" FontSize="13" TextWrapping="Wrap" Margin="2,4" />
+        <ListBox x:Name="RosterList" Background="Transparent">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="core:RosterEntry">
+              <StackPanel Margin="0,1">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Detail}" Foreground="#64748B" FontSize="12" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+      <StackPanel Grid.Column="1" Width="340" Margin="12,10,12,12" Spacing="8">
         <AutoCompleteBox x:Name="PatientName" MaxLength="50" MinimumPrefixLength="1" FilterMode="Custom" MaxDropDownHeight="260"
                          PlaceholderText="病人姓名或病編">
           <AutoCompleteBox.ItemTemplate>
@@ -59,6 +83,7 @@
           <Button x:Name="Send" Grid.Column="1" Classes="accent" Content="送出" Padding="22,8" IsDefault="True" />
         </Grid>
       </StackPanel>
+      </Grid>
     </StackPanel>
   </Border>
 </Window>

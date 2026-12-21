@@ -9,16 +9,16 @@ namespace SyncForMoen.App;
 
 /// <summary>
 /// 收到通知時在螢幕右下角跳出的視窗。會一直留著，直到有人按「知道了」，避免同仁剛好不在位子上就錯過。
-/// 所有通知都放在同一個視窗：最新的幾則完整顯示，更早的折疊成一行「還有 N 則」，點開才逐行列出，
+/// 所有通知都放在同一個視窗，最早的優先：最早的幾則完整顯示，之後進來的折疊成一行「還有 N 則」，點開才逐行列出，
 /// 整個視窗最高只到螢幕高度的七成，再多就捲動，不會超出螢幕。
 /// </summary>
 public partial class NotificationWindow : Window
 {
-    /// <summary>完整顯示的最新幾則；更早的折疊。</summary>
+    /// <summary>完整顯示最早的幾則；之後進來的折疊。</summary>
     public const int FullCards = 3;
 
     private static NotificationWindow? _current;
-    private readonly List<AppointmentNotice> _notices = []; // 最新的在前面
+    private readonly List<AppointmentNotice> _notices = []; // 最早的在前面
     private bool _expanded;
 
     public NotificationWindow()
@@ -33,7 +33,7 @@ public partial class NotificationWindow : Window
     public static void Present(AppointmentNotice n)
     {
         var w = _current ??= new NotificationWindow();
-        w._notices.Insert(0, n);
+        w._notices.Add(n);
         w.Render();
         if (!w.IsVisible) w.Show();
         PlaySound();
@@ -56,12 +56,12 @@ public partial class NotificationWindow : Window
         Count.Text = $"收到 {_notices.Count} 則通知";
         foreach (var n in _notices.Take(FullCards)) List.Children.Add(FullCard(n));
 
-        var older = _notices.Skip(FullCards).ToList();
+        var older = _notices.Skip(FullCards).ToList(); // 之後才進來的
         if (older.Count > 0)
         {
             var toggle = new Button
             {
-                Content = _expanded ? $"▴ 收起較早的 {older.Count} 則" : $"▾ 還有 {older.Count} 則較早的通知",
+                Content = _expanded ? $"▴ 收起後面的 {older.Count} 則" : $"▾ 後面還有 {older.Count} 則通知",
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Center,
             };

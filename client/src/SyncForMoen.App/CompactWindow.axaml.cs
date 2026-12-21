@@ -40,6 +40,17 @@ public partial class CompactWindow : Window
         PatientName.ItemFilter = (query, item) => item is RosterPatient p &&
             (Roster.Fold(p.Name).Contains(Roster.Fold(query), StringComparison.Ordinal) ||
              Roster.Fold(p.RecordNo).Contains(Roster.Fold(query), StringComparison.Ordinal));
+        SessionFilter.SelectedIndex = (int)ClinicSessions.Of(DateTimeOffset.Now) + 1;
+        SessionFilter.SelectionChanged += (_, _) => ShowRosterList();
+        RosterSearch.TextChanged += (_, _) => ShowRosterList();
+        RosterList.SelectionChanged += (_, _) =>
+        {
+            // 點名單上的人，直接帶入姓名（病編送出時一起帶）。
+            if (RosterList.SelectedItem is not RosterEntry r) return;
+            _picked = r.Patient;
+            PatientName.Text = r.Patient.Name;
+            Message.Text = "";
+        };
         RefreshRoster();
         BuildPicks();
         NextDate.SelectedDateChanged += (_, _) =>
@@ -82,6 +93,7 @@ public partial class CompactWindow : Window
     public void SetOpen(bool open)
     {
         Panel.IsVisible = open;
+        Full.IsVisible = open; // 縮成一條時只留「打開」，不顯示「完整版」
         Toggle.Content = open ? "▴ 縮小" : "▾ 打開";
         if (open) PatientName.Focus();
     }
@@ -105,7 +117,28 @@ public partial class CompactWindow : Window
 
     public void ShowProblem(string message) => Say(message, Brushes.Firebrick);
 
-    public void RefreshRoster() => PatientName.ItemsSource = _roster.Patients;
+    private RosterPatient? _picked;
+
+    public void RefreshRoster()
+    {
+        PatientName.ItemsSource = _roster.Patients;
+        ShowRosterList();
+    }
+
+    private void ShowRosterList()
+    {
+        ClinicSession? session = SessionFilter.SelectedIndex is >= 1 and <= 3 ? (ClinicSession)(SessionFilter.SelectedIndex - 1) : null;
+        var q = Roster.Fold(RosterSearch.Text);
+        var all = _roster.Entries;
+        var shown = all
+            .Where(e => session is not { } s || e.Session == s)
+            .Where(e => q.Length == 0 || Roster.Fold(e.Patient.Name).Contains(q, StringComparison.Ordinal) || Roster.Fold(e.Patient.RecordNo).Contains(q, StringComparison.Ordinal))
+            .ToList();
+        RosterList.ItemsSource = shown;
+        RosterHeader.Text = $"{(session is { } x ? x.Text() : "今天")}名單（{shown.Count}）";
+        RosterEmpty.Text = all.Count == 0 ? "還沒收到今天的掛號名單" : shown.Count == 0 ? "這個診次沒有人" : "";
+        RosterEmpty.IsVisible = RosterEmpty.Text.Length > 0;
+    }
 
     /// <summary>快捷鍵和完整版共用同一份設定。</summary>
     public void BuildPicks()
@@ -151,7 +184,7 @@ public partial class CompactWindow : Window
             ShowProblem("請按「幾週後」或選日期");
             return;
         }
-        var patient = PatientName.SelectedItem as RosterPatient;
+        var patient = PatientName.SelectedItem as RosterPatient ?? _picked;
         var notice = new AppointmentNotice
         {
             PatientName = PatientName.Text?.Trim() ?? "",
@@ -175,6 +208,8 @@ public partial class CompactWindow : Window
             await _connection.SendAsync(notice);
             PatientName.Text = Note.Text = "";
             PatientName.SelectedItem = null;
+            _picked = null;
+            RosterList.SelectedItem = null;
             NextDate.SelectedDate = null;
             _after = null;
             _duration = null;
