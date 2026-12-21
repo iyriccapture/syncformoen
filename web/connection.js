@@ -9,6 +9,16 @@ const DEAD_MS = 45_000;
 const CONNECT_TIMEOUT_MS = 15_000;
 const MAX_BACKOFF_MS = 30_000;
 
+/** crypto.randomUUID 要 iOS 15.4 以上；舊 iPad 用 getRandomValues 自己組。 */
+function uuid() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 export class RelayConnection extends EventTarget {
   constructor(config, store, log = () => {}) {
     super();
@@ -164,7 +174,7 @@ export class RelayConnection extends EventTarget {
   async send(notice) {
     const error = validateNotice(notice);
     if (error) throw new Error(error);
-    const id = crypto.randomUUID();
+    const id = uuid();
     const body = await encryptBody(this.config.key, this.config.clinicId, KIND_APPT, noticeToBytes(notice));
     const item = { id, kind: KIND_APPT, body, notice, createdAt: Date.now() };
     await this.store.enqueue(item);
