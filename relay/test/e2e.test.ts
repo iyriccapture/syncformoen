@@ -14,12 +14,14 @@ class Peer {
   private inbox: Msg[] = [];
   private waiters: Array<() => void> = [];
 
-  constructor(private credential: string) {}
+  constructor(private credential: string, private viaProtocol = false) {}
 
   open(): Promise<void> {
     const url = BASE.replace(/^http/, "ws") + "/ws";
-    // Node 的 WebSocket（undici）可以帶自訂標頭
-    this.ws = new WebSocket(url, { headers: { Authorization: `Bearer ${this.credential}` } } as never);
+    // 網頁版（瀏覽器）不能帶標頭，憑證放在子協定裡；電腦端用 Authorization 標頭（Node 的 undici 可以帶）
+    this.ws = this.viaProtocol
+      ? new WebSocket(url, ["syncformoen", `cred.${this.credential}`])
+      : new WebSocket(url, { headers: { Authorization: `Bearer ${this.credential}` } } as never);
     this.ws.addEventListener("message", (e) => {
       this.inbox.push(JSON.parse(String(e.data)));
       this.waiters.splice(0).forEach((w) => w());
@@ -133,6 +135,18 @@ describe.skipIf(!BASE)("中繼站端對端", () => {
     // 格式不對的通知會被拒
     a.send({ t: "pub", id: "nope", kind: "appt", body: "x" });
     expect((await a.next((m) => m.t === "error")).code).toBe("bad_id");
+
+    // 網頁版：憑證放在 WebSocket 子協定裡也能連，伺服器回應 syncformoen 子協定
+    await expect(new Peer(credB + "x", true).open()).rejects.toThrow();
+    const web = new Peer(credB, true);
+    await web.open();
+    expect((web as any).ws.protocol).toBe("syncformoen");
+    web.send({ t: "hello", lastSeq: 3 });
+    await web.next((m) => m.t === "welcome");
+    const id4 = randomUUID();
+    a.send({ t: "pub", id: id4, kind: "appt", body: "ciphertext-4" });
+    expect(await web.next((m) => m.t === "msg")).toMatchObject({ seq: 4, id: id4 });
+    await web.close();
 
     await a.close();
     await b2.close();

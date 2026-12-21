@@ -2,9 +2,9 @@ name: relay
 
 on:
   push:
-    paths: ["relay/**", ".github/workflows/relay.yml"]
+    paths: ["relay/**", "web/**", "wrangler.toml", ".github/workflows/relay.yml"]
   pull_request:
-    paths: ["relay/**", ".github/workflows/relay.yml"]
+    paths: ["relay/**", "web/**", "wrangler.toml", ".github/workflows/relay.yml"]
 
 jobs:
   test:
