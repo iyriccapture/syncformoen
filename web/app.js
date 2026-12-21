@@ -519,7 +519,7 @@ function wireAudioUnlock() {
 
 function unlockAudio() {
   try {
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
     if (audio.state === "suspended") audio.resume();
   } catch {
     // 沒有聲音也沒關係，畫面一樣會跳

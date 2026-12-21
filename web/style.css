@@ -17,7 +17,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-body { min-height: 100vh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+body { -webkit-tap-highlight-color: transparent; min-height: 100vh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 [hidden] { display: none !important; }
 
 h1 { font-size: 24px; margin: 8px 0 12px; }
@@ -39,13 +39,35 @@ input, select, textarea, button {
   font-size: 17px;
   color: inherit;
 }
+/* iPad Safari 會套自己的原生外觀（日期欄空白時會塌掉、下拉選單忽略高度），全部改成自己畫 */
+input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  margin: 0;
+  box-shadow: none;
+}
+input[type="date"] {
+  line-height: 26px;
+  text-align: left;
+  color: var(--text);
+}
+input[type="date"]::-webkit-date-and-time-value { text-align: left; min-height: 26px; margin: 0; }
+input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.6; }
+select {
+  padding-right: 40px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%2364748b' stroke-width='2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  text-overflow: ellipsis;
+}
 input, select, textarea {
   width: 100%;
   min-height: 48px;
   padding: 10px 12px;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
-  background: #fff;
+  background-color: #fff;
 }
 textarea { resize: vertical; min-height: 64px; }
 input:focus, select:focus, textarea:focus { outline: 3px solid #bfdbfe; border-color: var(--accent); }
@@ -105,7 +127,7 @@ button.big { min-height: 52px; padding: 10px 28px; font-size: 18px; }
 .hint { background: #fef3c7; border: 1px solid #fde68a; color: #92400e; border-radius: 12px; padding: 10px 14px; font-size: 15px; }
 
 .timeline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; }
-.timeline input[type="date"] { width: auto; min-width: 170px; }
+.timeline input[type="date"] { width: 190px; min-width: 0; flex: none; }
 .spacer { flex: 1; }
 .session-group { display: flex; align-items: center; gap: 8px; }
 .segmented { display: inline-flex; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; }
@@ -125,7 +147,7 @@ button.big { min-height: 52px; padding: 10px 28px; font-size: 18px; }
 .after select { width: auto; }
 .after .step { width: 48px; min-height: 48px; padding: 0; font-size: 22px; }
 
-.history { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.history { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .col { padding: 10px; min-height: 160px; }
 .col > .muted { margin: 4px; }
 .sent { color: var(--green); }
@@ -134,8 +156,8 @@ button.big { min-height: 52px; padding: 10px 28px; font-size: 18px; }
 .list li { display: flex; gap: 10px; padding: 10px 6px; border-top: 1px solid #f1f5f9; }
 .list li:first-child { border-top: 0; }
 .list .body { flex: 1; min-width: 0; }
-.list .title { font-weight: 600; font-size: 16px; }
-.list .detail { color: #475569; font-size: 14px; margin-top: 2px; word-break: break-word; }
+.list .title { font-weight: 600; font-size: 16px; overflow-wrap: anywhere; }
+.list .detail { color: #475569; font-size: 14px; margin-top: 2px; overflow-wrap: anywhere; }
 .list .status { font-size: 14px; white-space: nowrap; }
 .status.ok { color: var(--green); }
 .status.wait { color: var(--orange); }
@@ -158,9 +180,9 @@ button.big { min-height: 52px; padding: 10px 28px; font-size: 18px; }
 .popup-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; gap: 12px; }
 
 /* ---- 名單 ---- */
-.workspace { display: grid; grid-template-columns: 300px 1fr; gap: 12px; align-items: start; }
+.workspace { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 12px; align-items: start; }
 .main-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.roster { padding: 12px; display: flex; flex-direction: column; gap: 8px; position: sticky; top: 12px; max-height: calc(100vh - 24px); }
+.roster { padding: 12px; display: flex; flex-direction: column; gap: 8px; position: sticky; top: 12px; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); }
 .roster-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .roster-head h3 { margin: 0 4px; }
 .roster-filters { display: flex; flex-direction: column; gap: 6px; }
@@ -184,7 +206,7 @@ button.big { min-height: 52px; padding: 10px 28px; font-size: 18px; }
 
 /* 直立的平板：名單放在上面 */
 @media (max-width: 1000px) {
-  .workspace { grid-template-columns: 1fr; }
+  .workspace { grid-template-columns: minmax(0, 1fr); }
   .roster { position: static; max-height: 320px; }
   .roster-filters { flex-direction: row; }
   .roster-filters select { width: 40%; }
@@ -195,7 +217,7 @@ button.big { min-height: 52px; padding: 10px 28px; font-size: 18px; }
   .row { flex-direction: column; align-items: stretch; }
   .row.end { flex-direction: column-reverse; }
   .row.end button { width: 100%; }
-  .history { grid-template-columns: 1fr; }
+  .history { grid-template-columns: minmax(0, 1fr); }
   .timeline .spacer { flex-basis: 100%; height: 0; }
   .switch span { font-size: 15px; }
 }
