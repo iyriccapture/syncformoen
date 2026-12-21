@@ -83,13 +83,30 @@
       </div>
     </section>
 
+    <div class="workspace">
+    <!-- 今天的掛號名單：診所電腦讀到樂晴名單後即時分享過來 -->
+    <section class="card roster" id="rosterPanel">
+      <div class="roster-head">
+        <h3 id="rosterHeader">今天名單</h3>
+        <span id="rosterUpdated" class="muted small"></span>
+      </div>
+      <div class="roster-filters">
+        <select id="doctorFilter" aria-label="醫師"><option value="">全部醫師</option></select>
+        <input id="rosterSearch" type="search" placeholder="找姓名或病編" />
+      </div>
+      <p id="rosterEmpty" class="muted small"></p>
+      <ul id="rosterList" class="roster-list"></ul>
+    </section>
+
+    <div class="main-col">
     <!-- 輸入下次預約 -->
     <section class="card">
       <h2>下次預約通知</h2>
       <form id="noticeForm" autocomplete="off">
         <div class="row">
-          <label class="grow2">病人姓名
-            <input id="patientName" maxlength="50" required />
+          <label class="grow2 suggest-wrap">病人姓名
+            <input id="patientName" maxlength="50" required placeholder="打字搜尋今天的掛號名單（姓名或病編）" />
+            <ul id="suggest" class="suggest" hidden></ul>
           </label>
           <label class="grow1">病編（選填）
             <input id="recordNo" maxlength="20" inputmode="numeric" />
@@ -153,6 +170,8 @@
         <ul id="receivedList" class="list"></ul>
       </div>
     </section>
+    </div>
+    </div>
   </main>
 
   <!-- 收到通知 -->

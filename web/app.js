@@ -1,9 +1,10 @@
 // 網頁版（平板用）畫面。功能和電腦端主視窗一樣：送出下次預約通知、收到時跳出來、
-// 依日期和診次看送出／收到紀錄。掛號名單只留在開著樂晴名單的那台電腦，網頁版沒有名單。
+// 依日期和診次看送出／收到紀錄，旁邊是診所電腦即時分享過來的今天掛號名單（只放記憶體）。
 
 import {
-  SESSION_TEXT, addDays, afterFrom, dateText, durationText, hhmm, localIsoTimestamp, lookupId,
-  maxAfter, normalizeCode, parseIsoDate, sessionOf, todayIso, unwrapClinicKey, whenText,
+  SESSION_TEXT, addDays, afterFrom, dateText, durationText, fold, hhmm, localIsoTimestamp, lookupId,
+  maxAfter, mergeRosters, normalizeCode, parseIsoDate, patientMinutes, sessionOf, sessionOfMinutes,
+  todayIso, unwrapClinicKey, whenText,
 } from "./core.js";
 import { RelayConnection } from "./connection.js";
 import { Store } from "./store.js";
@@ -19,6 +20,7 @@ let timelineDay = todayIso();
 let followToday = true;
 let session = "all";
 let whenMode = "date";
+const rosters = new Map(); // 裝置 id → 那台電腦最新的名單
 
 main().catch((e) => {
   console.error(e);
@@ -110,6 +112,7 @@ async function startApp() {
   wireTopbar();
   wireTimeline();
   wireForm();
+  wireRoster();
   wireAudioUnlock();
 
   conn = new RelayConnection(config, store, log);
@@ -121,6 +124,10 @@ async function startApp() {
   conn.addEventListener("notice", (e) => {
     onNotice(e.detail);
     refresh();
+  });
+  conn.addEventListener("roster", (e) => {
+    rosters.set(e.detail.from, e.detail.roster);
+    renderRoster();
   });
   conn.addEventListener("problem", (e) => setMessage($("formMessage"), e.detail, "error"));
   conn.start();
@@ -233,6 +240,7 @@ async function refresh() {
   $("sentEmpty").hidden = sent.length > 0;
   $("receivedEmpty").hidden = received.length > 0;
   $("nextDay").disabled = timelineDay >= todayIso();
+  renderRoster();
 }
 
 function renderList(ul, rows) {
@@ -257,6 +265,120 @@ function el(tag, cls, text) {
   if (cls) e.className = cls;
   if (text != null) e.textContent = text;
   return e;
+}
+
+// ---- 今天的掛號名單 ----
+
+function todaysPatients() {
+  return mergeRosters(rosters.values(), todayIso());
+}
+
+function patientSub(p, withTime = true) {
+  const time = p.time ? p.time + (p.minutes ? `（${p.minutes} 分）` : "") : hhmm(p.firstSeen) + " 掛號";
+  return [withTime ? time : null, p.doctor, p.recordNo].filter(Boolean).join("　");
+}
+
+function wireRoster() {
+  $("doctorFilter").onchange = renderRoster;
+  $("rosterSearch").oninput = renderRoster;
+
+  // 姓名欄打字時，從名單找人
+  const input = $("patientName");
+  const box = $("suggest");
+  let active = -1;
+  let items = [];
+  const close = () => {
+    box.hidden = true;
+    active = -1;
+  };
+  const show = () => {
+    const q = fold(input.value);
+    items = q ? todaysPatients().filter((p) => fold(p.name).includes(q) || fold(p.recordNo).includes(q)).slice(0, 8) : [];
+    if (items.length === 0 || (items.length === 1 && items[0].name === input.value.trim())) return close();
+    box.replaceChildren(
+      ...items.map((p, i) => {
+        const li = el("li", i === active ? "active" : "");
+        li.append(el("div", "name", p.name), el("div", "sub", [p.recordNo, p.birthday.replace(/-/g, "/"), p.doctor].filter(Boolean).join("　")));
+        li.onpointerdown = (ev) => {
+          ev.preventDefault();
+          pick(p);
+          close();
+        };
+        return li;
+      }),
+    );
+    box.hidden = false;
+  };
+  input.addEventListener("input", () => {
+    active = -1;
+    show();
+  });
+  input.addEventListener("focus", show);
+  input.addEventListener("blur", () => setTimeout(close, 150));
+  input.addEventListener("keydown", (e) => {
+    if (box.hidden) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      active = (active + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      show();
+    } else if (e.key === "Enter" && active >= 0) {
+      e.preventDefault();
+      pick(items[active]);
+      close();
+    } else if (e.key === "Escape") close();
+  });
+}
+
+/** 從名單選一位病人：帶入姓名和病編。 */
+function pick(p) {
+  $("patientName").value = p.name;
+  if (p.recordNo) $("recordNo").value = p.recordNo;
+  setMessage($("formMessage"), "");
+  const card = $("noticeForm").closest(".card");
+  card.classList.remove("flash");
+  void card.offsetWidth;
+  card.classList.add("flash");
+}
+
+function renderRoster() {
+  const isToday = timelineDay === todayIso();
+  const all = isToday ? todaysPatients() : [];
+
+  // 醫師選單：保留目前的選擇
+  const doctors = [...new Set(all.map((p) => p.doctor).filter(Boolean))].sort();
+  const sel = $("doctorFilter");
+  const chosen = sel.value;
+  const want = ["", ...doctors];
+  if ([...sel.options].map((o) => o.value).join("|") !== want.join("|")) {
+    sel.replaceChildren(...want.map((d) => new Option(d || "全部醫師", d)));
+    sel.value = want.includes(chosen) ? chosen : "";
+  }
+
+  const q = fold($("rosterSearch").value);
+  const shown = all.filter((p) =>
+    (session === "all" || sessionOfMinutes(patientMinutes(p)) === session) &&
+    (!sel.value || p.doctor === sel.value) &&
+    (!q || fold(p.name).includes(q) || fold(p.recordNo).includes(q)));
+
+  $("rosterHeader").textContent = `${isToday ? (session === "all" ? "今天" : SESSION_TEXT[session]) : ""}名單（${shown.length}）`;
+  const sources = [...rosters.values()].filter((r) => r.date === todayIso());
+  const latest = Math.max(0, ...sources.map((r) => r.updatedAt));
+  $("rosterUpdated").textContent = isToday && sources.length ? `${hhmm(latest)} 更新` : "";
+  $("rosterUpdated").title = sources.map((r) => `${r.sender} ${hhmm(r.updatedAt)}`).join("\n");
+
+  $("rosterEmpty").textContent = !isToday ? "掛號名單只有今天的，按「今天」回來"
+    : all.length === 0 ? "還沒有名單：診所電腦開著樂晴掛號頁和連動軟體，名單就會自動出現在這裡"
+    : shown.length === 0 ? "沒有符合的病人" : "";
+  $("rosterEmpty").hidden = !$("rosterEmpty").textContent;
+
+  $("rosterList").replaceChildren(
+    ...shown.map((p) => {
+      const li = el("li");
+      li.append(el("div", "name", p.name), el("div", "sub", patientSub(p)));
+      li.onclick = () => pick(p);
+      return li;
+    }),
+  );
 }
 
 // ---- 輸入下次預約 ----

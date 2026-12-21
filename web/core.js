@@ -147,6 +147,72 @@ export function noticeFromBytes(bytes) {
 }
 
 // ---------------------------------------------------------------------------
+// 掛號名單（同 Roster.cs 的 SharedRoster）：電腦端讀到樂晴名單後加密分享，種類 "roster"
+
+export const KIND_ROSTER = "roster";
+
+/** 讀電腦端分享的名單；格式不對回 null。 */
+export function rosterFromBytes(bytes) {
+  let raw;
+  try {
+    raw = JSON.parse(dec.decode(bytes));
+  } catch {
+    return null;
+  }
+  if (!raw || raw.v !== 1 || !/^\d{4}-\d{2}-\d{2}$/.test(raw.date) || !Array.isArray(raw.rows)) return null;
+  const updatedAt = Number(raw.updatedAt) || Date.now();
+  const str = (v) => (typeof v === "string" ? v.trim().slice(0, 100) : "");
+  const patients = [];
+  for (const r of raw.rows.slice(0, 500)) {
+    if (!r || typeof r !== "object") continue;
+    const name = str(r.name);
+    if (!name) continue;
+    const time = /^\d{2}:\d{2}$/.test(str(r.time)) ? str(r.time) : "";
+    const minutes = Number.isInteger(r.minutes) && r.minutes > 0 && r.minutes <= 600 ? r.minutes : null;
+    patients.push({ name, recordNo: str(r.no), birthday: str(r.birthday), doctor: str(r.doctor), time, minutes, firstSeen: Number(r.firstSeen) || updatedAt });
+  }
+  return { date: raw.date, sender: str(raw.sender) || "其他電腦", updatedAt, patients };
+}
+
+/** 全形轉半形、臺→台、大寫，用來比對姓名和病編。 */
+export function fold(s) {
+  return String(s ?? "").trim().normalize("NFKC").replace(/臺/g, "台").toUpperCase();
+}
+
+function patientKey(p) {
+  return p.recordNo ? "no:" + fold(p.recordNo) : "nb:" + fold(p.name) + "|" + p.birthday;
+}
+
+/** 看診時間（分鐘，從 0 點起算）；沒有就用第一次看到的時間。 */
+export function patientMinutes(p) {
+  if (p.time) {
+    const [h, m] = p.time.split(":").map(Number);
+    return h * 60 + m;
+  }
+  const d = new Date(p.firstSeen);
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+export function sessionOfMinutes(min) {
+  return min < 13 * 60 ? "morning" : min < 18 * 60 ? "afternoon" : "evening";
+}
+
+/** 把各台電腦今天的名單合在一起：新的在前、同一位病人只列一次，依看診時間排。 */
+export function mergeRosters(rosters, today) {
+  const seen = new Set();
+  const out = [];
+  for (const r of [...rosters].filter((x) => x.date === today).sort((a, b) => b.updatedAt - a.updatedAt)) {
+    for (const p of r.patients) {
+      const k = patientKey(p);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(p);
+    }
+  }
+  return out.map((p, i) => ({ p, i, m: patientMinutes(p) })).sort((a, b) => a.m - b.m || a.i - b.i).map((x) => x.p);
+}
+
+// ---------------------------------------------------------------------------
 // 日期（本機時間）
 
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
