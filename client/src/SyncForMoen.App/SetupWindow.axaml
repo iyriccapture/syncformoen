@@ -16,6 +16,12 @@
       <TextBox x:Name="DeviceName" PlaceholderText="例如：櫃檯、診間 2、收款" MaxLength="40" />
     </StackPanel>
 
+    <StackPanel Spacing="2">
+      <CheckBox x:Name="PopupOn" Content="這台要跳通知" />
+      <TextBlock Text="櫃檯打勾；診間等其他電腦不用勾，收到的通知一樣會記在「收到」那欄。之後可在主畫面右上角改。"
+                 Foreground="#64748B" FontSize="12" TextWrapping="Wrap" Margin="28,0,0,0" />
+    </StackPanel>
+
     <StackPanel x:Name="JoinPanel">
       <TextBlock Classes="label" Text="配對碼（8 個字，大小寫都可以）" />
       <TextBox x:Name="Code" PlaceholderText="ABCD-EF23" FontSize="20" MaxLength="12" />

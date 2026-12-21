@@ -42,9 +42,9 @@ public partial class App : Application
             if (config is null)
             {
                 var setup = new SetupWindow();
-                setup.Completed += (cfg, latestSeq) =>
+                setup.Completed += (cfg, latestSeq, popup) =>
                 {
-                    StartMain(cfg, latestSeq);
+                    StartMain(cfg, latestSeq, popup);
                     setup.Close();
                 };
                 setup.Closed += (_, _) => { if (_main is null) desktop.Shutdown(); };
@@ -53,21 +53,25 @@ public partial class App : Application
             }
             else
             {
-                StartMain(config, null);
+                StartMain(config, null, null);
             }
         }
         base.OnFrameworkInitializationCompleted();
     }
 
-    private void StartMain(DeviceConfig config, long? joinedAtSeq)
+    private void StartMain(DeviceConfig config, long? joinedAtSeq, bool? popup)
     {
         Directory.CreateDirectory(DataDir);
-        _store = new LocalStore(Path.Combine(DataDir, "local.db"));
+        LocalStore store = new(Path.Combine(DataDir, "local.db"));
+        _store = store;
         if (joinedAtSeq is { } seq) _store.AdvanceSeq(seq);
+        if (popup is { } p) _store.PopupEnabled = p;
+        _log.Write("popup " + (_store.PopupEnabled ? "on" : "off"));
         _store.PruneHistory(DateTimeOffset.UtcNow);
 
         _connection = new RelayConnection(config, _store, _log.Write);
         _main = new MainWindow(config, _store, _connection, _roster);
+        _main.PopupChanged += on => _log.Write("popup " + (on ? "on" : "off"));
         _main.Closing += (_, e) =>
         {
             // 按右上角 X 只是收到右下角，程式繼續在背景收通知。
@@ -82,7 +86,8 @@ public partial class App : Application
         _connection.Problem += msg => Dispatcher.UIThread.Post(() => _main.ShowProblem(msg));
         _connection.NoticeReceived += n => Dispatcher.UIThread.Post(() =>
         {
-            NotificationWindow.Present(n.Notice);
+            // 通知已經記進「收到」紀錄；只有開了「這台要跳通知」的電腦才跳視窗、發聲音。
+            if (store.PopupEnabled) NotificationWindow.Present(n.Notice);
             _main.RefreshHistory();
         });
 

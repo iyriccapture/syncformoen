@@ -23,6 +23,27 @@ public sealed class StoreTests : IDisposable
     }
 
     [Fact]
+    public void PopupIsOnUntilTurnedOff()
+    {
+        // 從 1.0.0 更新上來的電腦沒有這個設定，要和舊版一樣照常跳通知。
+        using var s = new LocalStore(DbPath);
+        Assert.True(s.PopupEnabled);
+    }
+
+    [Fact]
+    public void PopupSettingSurvivesRestart()
+    {
+        using (var s = new LocalStore(DbPath)) s.PopupEnabled = false;
+        using (var reopened = new LocalStore(DbPath))
+        {
+            Assert.False(reopened.PopupEnabled);
+            reopened.PopupEnabled = true;
+        }
+        using var again = new LocalStore(DbPath);
+        Assert.True(again.PopupEnabled);
+    }
+
+    [Fact]
     public void PublishedItemsLeaveTheOutbox()
     {
         using var s = new LocalStore(DbPath);

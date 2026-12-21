@@ -33,6 +33,16 @@ public sealed class LocalStore : IDisposable
         set => SetKv("last_seq", value.ToString());
     }
 
+    /// <summary>
+    /// 這台電腦收到通知時要不要跳視窗、發聲音。關掉時通知照樣記在「收到」紀錄裡。
+    /// 沒設定過（例如從 1.0.0 更新上來）就當作要跳，和舊版行為一樣。
+    /// </summary>
+    public bool PopupEnabled
+    {
+        get => GetKv("popup_enabled") != "0";
+        set => SetKv("popup_enabled", value ? "1" : "0");
+    }
+
     public void Enqueue(OutboxItem item)
     {
         lock (_gate)
