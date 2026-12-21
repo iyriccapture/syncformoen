@@ -51,6 +51,28 @@ public sealed class RelayConnection : IAsyncDisposable
     /// <summary>自己送出的通知被中繼站收下（id、流水號）。</summary>
     public event Action<Guid, long>? Published;
     public event Action<string>? Problem;
+    /// <summary>同診所另一台電腦分享了它的掛號名單（裝置 id、名單）。</summary>
+    public event Action<string, SharedRoster>? RosterReceived;
+
+    private volatile string? _rosterBody;
+
+    /// <summary>
+    /// 分享這台電腦讀到的掛號名單：加密後即時送給同診所其他裝置。
+    /// 斷線時只記住最新一份，重連後再送（舊版名單沒有用，不必排隊）。
+    /// </summary>
+    public async Task ShareRosterAsync(SharedRoster roster)
+    {
+        var body = ClinicCrypto.Encrypt(_config.ClinicKey, _config.ClinicId, SharedRoster.Kind, roster.ToJsonBytes());
+        _rosterBody = body;
+        if (_welcomed && _ws is { } ws)
+        {
+            try { await SendJsonAsync(ws, new JsonObject { ["t"] = "roster", ["body"] = body }); }
+            catch (Exception e) when (e is WebSocketException or ObjectDisposedException or OperationCanceledException)
+            {
+                _log("roster send failed, will resend after reconnect");
+            }
+        }
+    }
 
     public void Start() => _loop ??= Task.Run(() => RunAsync(_stop.Token));
 
@@ -192,6 +214,11 @@ public sealed class RelayConnection : IAsyncDisposable
                 SetState(ConnectionState.Connected);
                 _log($"welcome latestSeq={(long?)m!["latestSeq"]} mine={_store.LastSeq} outbox={_store.OutboxCount}");
                 foreach (var item in _store.PendingOutbox()) await PublishAsync(ws, item);
+                if (_rosterBody is { } rb) await SendJsonAsync(ws, new JsonObject { ["t"] = "roster", ["body"] = rb });
+                break;
+
+            case "roster":
+                HandleRoster(m!);
                 break;
 
             case "msg":
@@ -269,6 +296,22 @@ public sealed class RelayConnection : IAsyncDisposable
             _store.AdvanceSeq(seq);
         }
         await SendJsonAsync(ws, new JsonObject { ["t"] = "ack", ["seq"] = seq });
+    }
+
+    private void HandleRoster(JsonObject m)
+    {
+        var from = (string?)m["from"];
+        if (from is null || from == _config.DeviceId) return;
+        try
+        {
+            var plain = ClinicCrypto.Decrypt(_config.ClinicKey, _config.ClinicId, SharedRoster.Kind, (string)m["body"]!);
+            if (SharedRoster.FromJsonBytes(plain) is { } roster) RosterReceived?.Invoke(from, roster);
+            else _log("roster from " + from + " unreadable");
+        }
+        catch (Exception e) when (e is CryptographicException or JsonException or FormatException or InvalidOperationException)
+        {
+            _log($"could not read roster from {from}: {e.GetType().Name}");
+        }
     }
 
     private Task PublishAsync(ClientWebSocket ws, OutboxItem item) =>

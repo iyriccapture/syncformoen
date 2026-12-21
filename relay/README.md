@@ -59,6 +59,9 @@ RELAY_URL=http://127.0.0.1:8787 ADMIN_TOKEN=dev-admin-token npm run test:e2e
 
 ### WebSocket `GET /ws`（標頭 `Authorization: Bearer <電腦憑證>`）
 
+瀏覽器（網頁版）不能帶標頭，改用子協定：`new WebSocket(url, ["syncformoen", "cred.<電腦憑證>"])`，
+中繼站回應 `Sec-WebSocket-Protocol: syncformoen`。
+
 | 方向 | 訊息 | 說明 |
 | --- | --- | --- |
 | 電腦 → | `{"t":"hello","lastSeq":N}` | 連上後第一句。中繼站回 `welcome`，再補送 N 之後的所有通知 |
@@ -67,6 +70,8 @@ RELAY_URL=http://127.0.0.1:8787 ADMIN_TOKEN=dev-admin-token npm run test:e2e
 | ← 中繼站 | `{"t":"puback","id","seq"}` | 已收下；電腦此時才可從待送匣刪除 |
 | ← 中繼站 | `{"t":"msg","seq","id","kind","from","ts","body"}` | 推給所有電腦（包含送出的那台） |
 | 電腦 → | `{"t":"ack","seq":N}` | N（含）以前都收到了 |
+| 電腦 → | `{"t":"roster","body":"<密文>"}` | 這台讀到的掛號名單（最長 512 KB）。中繼站每台只留最新一份、最多一天，不佔流水號 |
+| ← 中繼站 | `{"t":"roster","from","ts","body"}` | 其他電腦的名單：有人更新時即時推送；`hello` 補送完通知後，也會送一次每台最新的一份 |
 | 電腦 → | `{"t":"ping"}` | 回 `{"t":"pong"}`；建議每 20 秒一次，45 秒沒回應就重連 |
 | ← 中繼站 | `{"t":"error","code"}` | 例如 `bad_id`、`bad_kind`、`bad_body`、`bad_seq` |
 

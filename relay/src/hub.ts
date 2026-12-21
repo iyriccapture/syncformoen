@@ -25,8 +25,19 @@ export interface RelayMessage {
 }
 
 export const MAX_BODY_CHARS = 64 * 1024;
+/** 一份加密名單最長 512 KB（約 2000 位病人）。 */
+export const MAX_ROSTER_CHARS = 512 * 1024;
+/** 名單只保留一天：隔天就是舊的了。 */
+export const ROSTER_RETENTION_MS = 24 * 60 * 60 * 1000;
 export const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 export const KINDS = ["appt"] as const;
+
+/** 某台電腦最新的一份加密掛號名單。不進流水號、不補舊版，只留最新的。 */
+export interface RosterShare {
+  from: string;
+  ts: number;
+  body: string;
+}
 
 export class HubError extends Error {
   constructor(public code: string) {
@@ -46,6 +57,8 @@ export class Hub {
     this.sql.all(`CREATE TABLE IF NOT EXISTS messages (
       seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, kind TEXT NOT NULL,
       sender TEXT NOT NULL, ts INTEGER NOT NULL, body TEXT NOT NULL)`);
+    this.sql.all(`CREATE TABLE IF NOT EXISTS rosters (
+      device TEXT PRIMARY KEY, ts INTEGER NOT NULL, body TEXT NOT NULL)`);
   }
 
   isInitialized(): boolean {
@@ -100,6 +113,7 @@ export class Hub {
 
   revokeDevice(deviceId: string): void {
     this.sql.all(`UPDATE devices SET revoked = 1 WHERE id = ?`, deviceId);
+    this.sql.all(`DELETE FROM rosters WHERE device = ?`, deviceId);
     this.prune();
   }
 
@@ -150,6 +164,30 @@ export class Hub {
     const minAck = row?.m == null ? this.latestSeq() : Number(row.m);
     this.sql.all(`DELETE FROM messages WHERE seq <= ?`, minAck);
     this.sql.all(`DELETE FROM messages WHERE ts < ?`, this.now() - RETENTION_MS);
+  }
+
+  /**
+   * 記下某台電腦最新的加密名單（蓋掉它上一份）。平板開著時中繼站會即時轉給它，
+   * 平板之後才連上的話，從這裡拿每台電腦最新的一份。
+   */
+  setRoster(deviceId: string, body: unknown): RosterShare {
+    if (typeof body !== "string" || body.length === 0 || body.length > MAX_ROSTER_CHARS) throw new HubError("bad_body");
+    const ts = this.now();
+    this.sql.all(
+      `INSERT INTO rosters (device, ts, body) VALUES (?, ?, ?) ON CONFLICT(device) DO UPDATE SET ts = excluded.ts, body = excluded.body`,
+      deviceId, ts, body,
+    );
+    return { from: deviceId, ts, body };
+  }
+
+  /** 每台在用的電腦最新的一份名單（一天內的）。 */
+  rosters(): RosterShare[] {
+    this.sql.all(`DELETE FROM rosters WHERE ts < ?`, this.now() - ROSTER_RETENTION_MS);
+    return this.sql
+      .all<{ device: string; ts: number; body: string }>(
+        `SELECT r.device, r.ts, r.body FROM rosters r JOIN devices d ON d.id = r.device WHERE d.revoked = 0 ORDER BY r.ts`,
+      )
+      .map((r) => ({ from: r.device, ts: Number(r.ts), body: r.body }));
   }
 
   storedCount(): number {

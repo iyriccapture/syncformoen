@@ -9,6 +9,7 @@
 //   POST /api/pairing             已加入的電腦登記一組配對碼
 //   POST /api/pairing/redeem      新電腦用配對碼加入
 //   GET  /ws                      WebSocket 連線
+//   其他路徑                       網頁版（web/ 資料夾，平板用），由 Cloudflare 靜態資源直接送出
 
 import { DurableObject } from "cloudflare:workers";
 import { Hub, HubError, cleanDeviceName, isUuid, type Sql } from "./hub";
@@ -68,9 +69,13 @@ export default {
 
       if (url.pathname === "/ws") {
         if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return error(426, "expected_websocket");
-        const cred = parseCredential(bearer(request));
+        // 電腦端用 Authorization 標頭；瀏覽器的 WebSocket 不能帶標頭，改放在子協定裡：
+        //   new WebSocket(url, ["syncformoen", "cred.<電腦憑證>"])
+        const fromProtocol = credentialFromProtocol(request.headers.get("Sec-WebSocket-Protocol"));
+        const cred = parseCredential(bearer(request) ?? fromProtocol);
         if (!cred) return error(401, "unauthorized");
         const headers = new Headers({ Upgrade: "websocket", "X-Device-Id": cred.deviceId, "X-Device-Token": cred.token });
+        if (fromProtocol) headers.set("X-Ws-Protocol", WS_PROTOCOL);
         return clinicStub(env, cred.clinicId).fetch(new Request("https://clinic/ws", { headers }));
       }
 
@@ -124,7 +129,9 @@ export class ClinicHub extends DurableObject<Env> {
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server, [device.id]);
     server.serializeAttachment({ deviceId: device.id });
-    return new Response(null, { status: 101, webSocket: client });
+    const protocol = request.headers.get("X-Ws-Protocol");
+    const headers = protocol ? { "Sec-WebSocket-Protocol": protocol } : undefined;
+    return new Response(null, { status: 101, webSocket: client, headers });
   }
 
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
@@ -156,6 +163,15 @@ export class ClinicHub extends DurableObject<Env> {
             for (const msg of batch) send(ws, { t: "msg", ...msg });
             after = batch[batch.length - 1].seq;
           }
+          // 再給它每台電腦最新的掛號名單（自己的除外）
+          for (const r of this.hub.rosters()) if (r.from !== deviceId) send(ws, { t: "roster", ...r });
+          break;
+        }
+        case "roster": {
+          // 電腦端偵測到的掛號名單（加密），只留最新一份，即時轉給其他連線中的裝置（主要是平板）
+          const share = this.hub.setRoster(deviceId, m.body);
+          const out = { t: "roster", ...share };
+          for (const peer of this.ctx.getWebSockets()) if (peer !== ws) send(peer, out);
           break;
         }
         case "pub": {
@@ -234,6 +250,17 @@ function toSeq(v: unknown): number {
 function bearer(request: Request): string | null {
   const h = request.headers.get("Authorization");
   return h && h.startsWith("Bearer ") ? h.slice(7).trim() : null;
+}
+
+const WS_PROTOCOL = "syncformoen";
+
+/** 從 Sec-WebSocket-Protocol 取出 "cred.<電腦憑證>"；一定要同時有 "syncformoen"。 */
+function credentialFromProtocol(value: string | null): string | null {
+  if (!value) return null;
+  const items = value.split(",").map((x) => x.trim());
+  if (!items.includes(WS_PROTOCOL)) return null;
+  const cred = items.find((x) => x.startsWith("cred."));
+  return cred ? cred.slice(5) : null;
 }
 
 function parseCredential(value: string | null): { clinicId: string; deviceId: string; token: string } | null {

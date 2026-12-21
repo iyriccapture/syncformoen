@@ -2,6 +2,11 @@ name = "syncformoen"
 main = "relay/src/index.ts"
 compatibility_date = "2026-12-01"
 
+# 網頁版（平板用）：web/ 資料夾裡的檔案由 Cloudflare 直接送出，
+# 找不到檔案的路徑（/ws、/api/…、/health）才交給 Worker。
+[assets]
+directory = "./web"
+
 # 正式網址：部署後在 Cloudflare 把 syncformoen.<你的網域> 綁到這個 Worker，
 # 或取消下面兩行的註解並填入網域，wrangler deploy 會自動綁定。
 # routes = [

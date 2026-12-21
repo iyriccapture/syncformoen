@@ -244,3 +244,62 @@ public class ExtensionTests
         Assert.Equal(["td[data-name=\"sch_time\"]"], Regex.Matches(Read("content.js"), @"td\[data-name=[^\]]+\]").Select(m => m.Value).Distinct());
     }
 }
+
+public class SharedRosterTests
+{
+    private static readonly DateOnly Today = new(2026, 12, 21);
+    private static readonly DateTimeOffset T = new(2026, 12, 21, 9, 0, 0, TimeSpan.FromHours(8));
+
+    [Fact]
+    public void RoundTripsThroughJson()
+    {
+        var share = new SharedRoster(Today, "櫃檯電腦", T, [
+            new(new RosterPatient("王小明", "1234567-8", "1990-01-01", "李醫師", "13:30", 30), T),
+            new(new RosterPatient("陳美玲", "", "", ""), T.AddMinutes(5)),
+        ]);
+        var back = SharedRoster.FromJsonBytes(share.ToJsonBytes());
+        Assert.NotNull(back);
+        Assert.True(share.SameAs(back!));
+        Assert.Equal(T.AddMinutes(5), back!.Patients[1].FirstSeen);
+        Assert.Equal("櫃檯電腦", back.SenderName);
+    }
+
+    [Fact]
+    public void RejectsGarbage()
+    {
+        Assert.Null(SharedRoster.FromJsonBytes("""{"v":1,"date":"2026-12-21","rows":[]}"""u8.ToArray()));
+        Assert.Null(SharedRoster.FromJsonBytes("nope"u8.ToArray()));
+    }
+
+    [Fact]
+    public void MergesOtherComputersWithoutDuplicatesAndOnlySharesOwnList()
+    {
+        var roster = new Roster(() => Today, () => T);
+        int local = 0, any = 0;
+        roster.LocalChanged += () => local++;
+        roster.Changed += () => any++;
+        roster.Replace(Today, [new("王小明", "1", "", "", "09:30")]);
+        roster.SetRemote("pcB", new SharedRoster(Today, "診間B", T, [
+            new(new RosterPatient("王小明", "1", "", ""), T),            // 同病編：不重複
+            new(new RosterPatient("林大華", "2", "", "", "08:30"), T),
+        ]));
+        roster.SetRemote("pcC", new SharedRoster(Today.AddDays(-1), "昨天", T, [new(new RosterPatient("舊名單", "9", "", ""), T)]));
+        Assert.Equal(["林大華", "王小明"], roster.Entries.Select(e => e.Name));
+        Assert.Equal(2, roster.Search("").Count);
+        Assert.Equal(1, local);
+        Assert.Equal(3, any);
+        // 分享出去的只有自己讀到的
+        Assert.Equal(["王小明"], roster.LocalShare("櫃檯")!.Patients.Select(p => p.Patient.Name));
+        // 同一份再收到一次不觸發
+        roster.SetRemote("pcB", new SharedRoster(Today, "診間B", T.AddMinutes(1), [
+            new(new RosterPatient("王小明", "1", "", ""), T), new(new RosterPatient("林大華", "2", "", "", "08:30"), T)]));
+        Assert.Equal(3, any);
+    }
+
+    [Fact]
+    public void NoShareWithoutTodaysList()
+    {
+        var roster = new Roster(() => Today, () => T);
+        Assert.Null(roster.LocalShare("x"));
+    }
+}
