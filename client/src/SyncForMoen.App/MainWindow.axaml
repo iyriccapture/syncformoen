@@ -17,6 +17,23 @@
     </DataTemplate>
   </Window.Resources>
   <Window.Styles>
+    <Style Selector="Button.pick">
+      <Setter Property="Padding" Value="12,4" />
+      <Setter Property="MinWidth" Value="52" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.pick.on">
+      <Setter Property="Background" Value="#DBEAFE" />
+      <Setter Property="BorderBrush" Value="#3B82F6" />
+      <Setter Property="Foreground" Value="#1D4ED8" />
+    </Style>
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="#2563EB" />
+      <Setter Property="Padding" Value="4,2" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
     <Style Selector="ToggleButton.session">
       <Setter Property="Padding" Value="14,6" />
       <Setter Property="MinWidth" Value="56" />
@@ -25,7 +42,7 @@
   </Window.Styles>
   <DockPanel Margin="20">
     <!-- 連線狀態 -->
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,16">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="0,0,0,16">
       <Ellipse x:Name="StateDot" Width="12" Height="12" Fill="#94A3B8" VerticalAlignment="Center" />
       <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center">
         <TextBlock x:Name="StateLabel" Text="連線中…" FontWeight="SemiBold" />
@@ -33,7 +50,8 @@
       </StackPanel>
       <CheckBox x:Name="PopupToggle" Grid.Column="2" Content="這台要跳通知" Margin="0,0,16,0" VerticalAlignment="Center"
                 ToolTip.Tip="打勾：收到通知會跳視窗、發聲音（櫃檯用）。不勾：不跳，但一樣記在「收到」那欄。" />
-      <Button x:Name="AddPc" Grid.Column="3" Content="加入新電腦" />
+      <Button x:Name="CopyExtPath" Grid.Column="3" Content="複製擴充功能路徑" Margin="0,0,8,0" />
+      <Button x:Name="AddPc" Grid.Column="4" Content="加入新電腦" />
     </Grid>
 
     <!-- 時間線：日期＋診次，名單和紀錄一起跟著換 -->
@@ -105,39 +123,43 @@
           </StackPanel>
         </Grid>
         <Grid ColumnDefinitions="2*,12,*">
-          <StackPanel>
-            <Grid ColumnDefinitions="Auto,*">
-              <TextBlock Classes="label" Text="下次預約" VerticalAlignment="Center" Margin="0,0,12,4" />
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <TextBlock Classes="label" Text="下次預約" VerticalAlignment="Center" Margin="0,0,12,0" />
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
                 <RadioButton x:Name="ModeDate" GroupName="when" Content="指定日期" IsChecked="True" />
                 <RadioButton x:Name="ModeAfter" GroupName="when" Content="幾週／幾個月後" />
               </StackPanel>
+              <Button x:Name="EditPicks" Grid.Column="2" Classes="link" Content="自訂快捷鍵"
+                      ToolTip.Tip="改「幾週後」和「時長」的快捷按鈕，只影響這台電腦" />
             </Grid>
+            <WrapPanel x:Name="AfterPicksBar" ItemSpacing="6" LineSpacing="6" />
             <Panel>
               <CalendarDatePicker x:Name="NextDate" HorizontalAlignment="Stretch" SelectedDateFormat="Custom" CustomDateFormatString="yyyy/M/d（ddd）" />
-              <StackPanel x:Name="AfterPanel" Orientation="Horizontal" Spacing="8" IsVisible="False">
-                <NumericUpDown x:Name="AfterAmount" Minimum="1" Maximum="104" Value="1" Increment="1" FormatString="0" Width="110" />
-                <ComboBox x:Name="AfterUnitBox" SelectedIndex="0" Width="90">
-                  <ComboBoxItem Content="週" />
-                  <ComboBoxItem Content="個月" />
-                </ComboBox>
-                <TextBlock Text="後" VerticalAlignment="Center" />
-                <TextBlock x:Name="AfterDate" Foreground="#64748B" VerticalAlignment="Center" />
+              <StackPanel x:Name="AfterPanel" Spacing="4" IsVisible="False">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <NumericUpDown x:Name="AfterAmount" Minimum="1" Maximum="104" Value="1" Increment="1" FormatString="0" Width="110" />
+                  <TextBlock Text="到" VerticalAlignment="Center" />
+                  <NumericUpDown x:Name="AfterAmountTo" Minimum="1" Maximum="104" Increment="1" FormatString="0" Width="110"
+                                 ToolTip.Tip="要給區段（例如 4 到 6 週）才填；空白就是剛好那天" />
+                  <ComboBox x:Name="AfterUnitBox" SelectedIndex="0" Width="90">
+                    <ComboBoxItem Content="週" />
+                    <ComboBoxItem Content="個月" />
+                  </ComboBox>
+                  <TextBlock Text="後" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock x:Name="AfterDate" Foreground="#64748B" />
               </StackPanel>
             </Panel>
           </StackPanel>
-          <StackPanel Grid.Column="2">
+          <StackPanel Grid.Column="2" Spacing="6">
             <TextBlock Classes="label" Text="時長（選填）" />
-            <ComboBox x:Name="Duration" HorizontalAlignment="Stretch" SelectedIndex="0">
-              <ComboBoxItem Content="不指定" />
-              <ComboBoxItem Content="15 分鐘" Tag="15" />
-              <ComboBoxItem Content="30 分鐘" Tag="30" />
-              <ComboBoxItem Content="45 分鐘" Tag="45" />
-              <ComboBoxItem Content="1 小時" Tag="60" />
-              <ComboBoxItem Content="1 小時 30 分" Tag="90" />
-              <ComboBoxItem Content="2 小時" Tag="120" />
-              <ComboBoxItem Content="3 小時" Tag="180" />
-            </ComboBox>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <NumericUpDown x:Name="Duration" Minimum="1" Maximum="480" Increment="5" FormatString="0" Width="130"
+                             ToolTip.Tip="直接打分鐘數，或按下面的快捷鍵；空白就是不指定" />
+              <TextBlock Text="分鐘" VerticalAlignment="Center" />
+            </StackPanel>
+            <WrapPanel x:Name="DurationPicksBar" ItemSpacing="6" LineSpacing="6" />
           </StackPanel>
         </Grid>
         <StackPanel>

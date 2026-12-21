@@ -43,6 +43,20 @@ public sealed class LocalStore : IDisposable
         set => SetKv("popup_enabled", value ? "1" : "0");
     }
 
+    /// <summary>「幾週後」快捷鍵，例如「1-4週, 4-6週, 3個月」。沒設定過就用預設。</summary>
+    public string AfterPicks
+    {
+        get => GetKv("after_picks") ?? QuickPicks.DefaultAfter;
+        set => SetKv("after_picks", value);
+    }
+
+    /// <summary>時長快捷鍵（分鐘），例如「15, 30, 60」。沒設定過就用預設。</summary>
+    public string DurationPicks
+    {
+        get => GetKv("duration_picks") ?? QuickPicks.DefaultDurations;
+        set => SetKv("duration_picks", value);
+    }
+
     public void Enqueue(OutboxItem item)
     {
         lock (_gate)
