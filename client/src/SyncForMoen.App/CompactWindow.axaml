@@ -32,8 +32,8 @@
         <TextBlock x:Name="BarTitle" Grid.Column="1" Text="連動軟體" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" />
         <Button x:Name="Toggle" Grid.Column="2" Classes="bar" Content="▾ 打開" />
         <Button x:Name="EditPicks" Grid.Column="3" Classes="bar" Content="⚙ 快捷鍵" IsVisible="False" ToolTip.Tip="改「幾週後」、「時長」和「內容」的快捷按鈕" />
-        <Button x:Name="Full" Grid.Column="4" Classes="bar" Content="完整版" IsVisible="False" ToolTip.Tip="換回完整的主畫面" />
-        <Button x:Name="HideButton" Grid.Column="5" Classes="bar" Content="✕" Foreground="#64748B" ToolTip.Tip="收起來（程式繼續在背景收通知）" />
+        <Button x:Name="Full" Grid.Column="5" Classes="bar" Content="放大" FontWeight="SemiBold" IsVisible="False" ToolTip.Tip="換回完整版（主畫面）" />
+        <Button x:Name="HideButton" Grid.Column="4" Classes="bar" Content="✕" Foreground="#64748B" ToolTip.Tip="收起來（程式繼續在背景收通知）" />
       </Grid>
       <!-- 精簡版：左邊名單、右邊表單 -->
       <Grid x:Name="Panel" ColumnDefinitions="240,Auto" IsVisible="False">

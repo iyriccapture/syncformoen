@@ -106,7 +106,7 @@ public partial class CompactWindow : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         Panel.IsVisible = open;
         Full.IsVisible = EditPicks.IsVisible = open; // 縮成一條時只留「打開」，不顯示「完整版」
-        Toggle.Content = open ? "▴ 縮小" : "▾ 打開";
+        Toggle.Content = open ? "▴ 收成一條" : "▾ 打開";
         if (open) PatientName.Focus();
     }
 

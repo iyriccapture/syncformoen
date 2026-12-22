@@ -49,7 +49,7 @@
         <TextBlock x:Name="DeviceLabel" Foreground="#64748B" FontSize="13" />
       </StackPanel>
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="0,0,16,0" VerticalAlignment="Center"
-                  ToolTip.Tip="櫃檯：以收到通知為主（跳視窗、收到放大）。診間：以送出為主（開精簡版、不跳視窗）。兩種都能送也能收。">
+                  ToolTip.Tip="櫃檯：以收到通知為主（跳視窗、收到放大）。診間：以送出為主（表單在前、不跳視窗）。兩種都能送也能收。">
         <TextBlock Text="這台是" VerticalAlignment="Center" Foreground="#475569" Margin="0,0,4,0" />
         <ToggleButton x:Name="RoleFront" Classes="session" Content="櫃檯" />
         <ToggleButton x:Name="RoleRoom" Classes="session" Content="診間" />
@@ -58,8 +58,8 @@
                 ToolTip.Tip="打勾：收到通知會跳視窗、發聲音（櫃檯用）。不勾：不跳，但一樣記在「收到」那欄。" />
       <Button x:Name="CopyExtPath" Grid.Column="4" Content="複製擴充功能路徑" Margin="0,0,8,0" />
       <Button x:Name="AddPc" Grid.Column="5" Content="加入新電腦" Margin="0,0,8,0" />
-      <Button x:Name="CompactMode" Grid.Column="6" Classes="accent" Content="診間精簡版"
-              ToolTip.Tip="換成釘在右上角的小視窗，只留送出通知需要的東西" />
+      <Button x:Name="CompactMode" Grid.Column="6" Classes="accent" Content="縮小"
+              ToolTip.Tip="換成釘在右上角的小視窗（精簡版），按「放大」回來" />
     </Grid>
 
     <!-- 時間線：日期＋診次，名單和紀錄一起跟著換 -->

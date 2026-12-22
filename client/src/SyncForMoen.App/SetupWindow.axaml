@@ -22,7 +22,7 @@
         <RadioButton x:Name="RoleFront" GroupName="role" Content="櫃檯（以收通知為主）" />
         <RadioButton x:Name="RoleRoom" GroupName="role" Content="診間（以送通知為主）" />
       </StackPanel>
-      <TextBlock Text="櫃檯：收到通知會跳視窗、發聲音，「收到」放最大。診間：開右上角的精簡版，專心送通知，不跳視窗（收到的一樣記下來）。之後可在主畫面右上角改。"
+      <TextBlock Text="櫃檯：收到通知會跳視窗、發聲音，「收到」放最大。診間：送通知的表單在前面，不跳視窗（收到的一樣記下來）。之後可在主畫面右上角改。要小視窗就按右上角「縮小」。"
                  Foreground="#64748B" FontSize="12" TextWrapping="Wrap" />
     </StackPanel>
 
