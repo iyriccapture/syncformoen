@@ -21,6 +21,8 @@ let followToday = true;
 let session = "all";
 let whenMode = "date";
 const rosters = new Map(); // 裝置 id → 那台電腦最新的名單
+let viewMode = "auto"; // auto：視窗窄（Slide Over、小視窗）時自動用精簡版；compact／full：使用者自己選的
+const COMPACT_WIDTH = 560;
 
 main().catch((e) => {
   console.error(e);
@@ -108,6 +110,15 @@ async function startApp() {
   $("deviceLabel").textContent = "這台平板：" + config.deviceName;
   $("popupToggle").checked = await store.popupEnabled();
   $("wakeToggle").checked = (await store.get("keepAwake")) === true;
+
+  viewMode = (await store.get("viewMode")) ?? "auto";
+  applyViewMode();
+  window.addEventListener("resize", applyViewMode);
+  $("modeButton").onclick = async () => {
+    viewMode = document.body.classList.contains("compact") ? "full" : "compact";
+    await store.set("viewMode", viewMode);
+    applyViewMode();
+  };
 
   wireTopbar();
   wireTimeline();
@@ -241,6 +252,39 @@ async function refresh() {
   $("receivedEmpty").hidden = received.length > 0;
   $("nextDay").disabled = timelineDay >= todayIso();
   renderRoster();
+  renderCompactRecent();
+}
+
+// ---- 精簡版（縮小） ----
+
+function applyViewMode() {
+  const compact = viewMode === "compact" || (viewMode === "auto" && window.innerWidth <= COMPACT_WIDTH);
+  document.body.classList.toggle("compact", compact);
+  // 精簡版沒有欄位名稱，選單第一項直接寫「時長」、內容欄寫「內容」
+  $("duration").options[0].textContent = compact ? "時長" : "不指定";
+  const [dateBtn, afterBtn] = $("whenMode").querySelectorAll("button");
+  dateBtn.textContent = compact ? "日期" : "指定日期";
+  afterBtn.textContent = compact ? "幾週後" : "幾週／幾個月後";
+  $("note").placeholder = compact ? "內容（選填）" : "例如：洗牙、拆線、看報告";
+  $("patientName").placeholder = compact ? "病人姓名（打字找名單）" : "打字搜尋今天的掛號名單（姓名或病編）";
+  $("modeButton").textContent = compact ? "完整版" : "縮小";
+}
+
+/** 精簡版只看今天最近收到的 1 則，一行。 */
+async function renderCompactRecent() {
+  const today = todayIso();
+  const rows = (await store.historyBetween(parseIsoDate(today).getTime(), parseIsoDate(addDays(today, 1)).getTime()))
+    .filter((r) => !r.outgoing).slice(0, 1);
+  $("compactList").replaceChildren(
+    ...rows.map((r) => {
+      const n = r.notice;
+      const li = el("li");
+      li.append(el("b", null, "最近 "), `${n.patientName}　下次 ${whenText(n, true)}　${n.senderName} ${hhmm(r.at)}`);
+      li.title = [durationText(n.durationMinutes), n.note].filter(Boolean).join("　");
+      return li;
+    }),
+  );
+  $("compactEmpty").hidden = rows.length > 0;
 }
 
 function renderList(ul, rows) {
@@ -460,7 +504,8 @@ function blank(s) {
 
 function setMessage(elm, text, kind = "") {
   elm.textContent = text;
-  elm.className = "message" + (kind ? " " + kind : "") + (elm.classList.contains("grow2") ? " grow2" : "");
+  elm.classList.remove("ok", "error", "info", "warn");
+  if (kind) elm.classList.add(kind);
 }
 
 // ---------------------------------------------------------------------------
