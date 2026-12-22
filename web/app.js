@@ -504,7 +504,8 @@ function blank(s) {
 
 function setMessage(elm, text, kind = "") {
   elm.textContent = text;
-  elm.className = "message" + (kind ? " " + kind : "") + (elm.classList.contains("grow2") ? " grow2" : "");
+  elm.classList.remove("ok", "error", "info", "warn");
+  if (kind) elm.classList.add(kind);
 }
 
 // ---------------------------------------------------------------------------

@@ -217,7 +217,6 @@ button.big { min-height: 52px; padding: 10px 28px; font-size: 18px; }
 body.compact .compact-only { display: block; }
 body.compact .full-only,
 body.compact .timeline,
-body.compact #rosterPanel,
 body.compact .history,
 body.compact #deviceLabel,
 body.compact .form-card h2,
@@ -238,6 +237,7 @@ body.compact #noticeForm {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   grid-template-areas: "name name" "when when" "dur note" "send send" "msg msg";
 }
+body.compact #noticeForm:has(.f-msg:empty) { grid-template-areas: "name name" "when when" "dur note" "send send"; }
 body.compact #noticeForm .row { display: contents; }
 body.compact #noticeForm label { font-size: 0; gap: 0; }
 body.compact .f-name { grid-area: name; }
@@ -247,6 +247,7 @@ body.compact .f-when > input, body.compact .f-when > .after { flex: 1; min-width
 body.compact .f-dur { grid-area: dur; }
 body.compact .f-note { grid-area: note; }
 body.compact .f-msg { grid-area: msg; font-size: 13px; min-height: 0; }
+body.compact .f-msg:empty { display: none; }
 body.compact .f-send { grid-area: send; width: 100%; }
 body.compact #noticeForm input:not([type="checkbox"]), body.compact #noticeForm select { min-height: 40px; height: 40px; padding: 6px 10px; }
 body.compact #noticeForm select { padding-right: 30px !important; background-position: right 10px center; }
@@ -258,6 +259,18 @@ body.compact .after input { width: 0; flex: 1; text-align: center; }
 body.compact .after select { width: 0; flex: 1.4; }
 body.compact .after > span { flex: none; }
 body.compact .f-send { min-height: 44px; padding: 6px; font-size: 17px; }
+/* 名單接在表單下面：一行一位，點一下帶入 */
+body.compact .workspace { grid-template-columns: minmax(0, 1fr); }
+body.compact .workspace > * { min-width: 0; }
+body.compact #rosterPanel { order: 2; position: static; max-height: none; padding: 6px 8px; gap: 2px; }
+body.compact .roster-filters { display: none; }
+body.compact .roster-head h3 { font-size: 14px; }
+body.compact #rosterEmpty { margin: 2px 4px; font-size: 13px; }
+body.compact .roster-list { max-height: 216px; }
+body.compact .roster-list li { display: flex; align-items: baseline; gap: 8px; padding: 6px 4px; border-radius: 6px; white-space: nowrap; overflow: hidden; }
+body.compact .roster-list li + li { border-top: 1px solid #f1f5f9; }
+body.compact .roster-list .name { font-size: 15px; flex: none; }
+body.compact .roster-list .sub { margin: 0; overflow: hidden; text-overflow: ellipsis; }
 /* 最近收到：一行 */
 body.compact #compactRecent { padding: 6px 10px; }
 body.compact #compactEmpty { margin: 2px 0; }
