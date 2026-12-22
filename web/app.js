@@ -21,8 +21,7 @@ let followToday = true;
 let session = "all";
 let whenMode = "date";
 const rosters = new Map(); // 裝置 id → 那台電腦最新的名單
-let viewMode = "auto"; // auto：視窗窄（Slide Over、小視窗）時自動用精簡版；compact／full：使用者自己選的
-const COMPACT_WIDTH = 560;
+let viewMode = "full"; // full／compact：只在按右上角「縮小／放大」時切換，每台平板記住上次的畫面
 
 main().catch((e) => {
   console.error(e);
@@ -111,9 +110,8 @@ async function startApp() {
   $("popupToggle").checked = await store.popupEnabled();
   $("wakeToggle").checked = (await store.get("keepAwake")) === true;
 
-  viewMode = (await store.get("viewMode")) ?? "auto";
+  viewMode = (await store.get("viewMode")) === "compact" ? "compact" : "full";
   applyViewMode();
-  window.addEventListener("resize", applyViewMode);
   $("modeButton").onclick = async () => {
     viewMode = document.body.classList.contains("compact") ? "full" : "compact";
     await store.set("viewMode", viewMode);
@@ -258,7 +256,7 @@ async function refresh() {
 // ---- 精簡版（縮小） ----
 
 function applyViewMode() {
-  const compact = viewMode === "compact" || (viewMode === "auto" && window.innerWidth <= COMPACT_WIDTH);
+  const compact = viewMode === "compact";
   document.body.classList.toggle("compact", compact);
   // 精簡版沒有欄位名稱，選單第一項直接寫「時長」、內容欄寫「內容」
   $("duration").options[0].textContent = compact ? "時長" : "不指定";
@@ -267,7 +265,7 @@ function applyViewMode() {
   afterBtn.textContent = compact ? "幾週後" : "幾週／幾個月後";
   $("note").placeholder = compact ? "內容（選填）" : "例如：洗牙、拆線、看報告";
   $("patientName").placeholder = compact ? "病人姓名（打字找名單）" : "打字搜尋今天的掛號名單（姓名或病編）";
-  $("modeButton").textContent = compact ? "完整版" : "縮小";
+  $("modeButton").textContent = compact ? "放大" : "縮小";
 }
 
 /** 精簡版只看今天最近收到的 1 則，一行。 */
