@@ -21,6 +21,8 @@ let followToday = true;
 let session = "all";
 let whenMode = "date";
 const rosters = new Map(); // 裝置 id → 那台電腦最新的名單
+let viewMode = "auto"; // auto：視窗窄（Slide Over、小視窗）時自動用精簡版；compact／full：使用者自己選的
+const COMPACT_WIDTH = 560;
 
 main().catch((e) => {
   console.error(e);
@@ -108,6 +110,15 @@ async function startApp() {
   $("deviceLabel").textContent = "這台平板：" + config.deviceName;
   $("popupToggle").checked = await store.popupEnabled();
   $("wakeToggle").checked = (await store.get("keepAwake")) === true;
+
+  viewMode = (await store.get("viewMode")) ?? "auto";
+  applyViewMode();
+  window.addEventListener("resize", applyViewMode);
+  $("modeButton").onclick = async () => {
+    viewMode = document.body.classList.contains("compact") ? "full" : "compact";
+    await store.set("viewMode", viewMode);
+    applyViewMode();
+  };
 
   wireTopbar();
   wireTimeline();
@@ -241,6 +252,24 @@ async function refresh() {
   $("receivedEmpty").hidden = received.length > 0;
   $("nextDay").disabled = timelineDay >= todayIso();
   renderRoster();
+  renderCompactRecent();
+}
+
+// ---- 精簡版（縮小） ----
+
+function applyViewMode() {
+  const compact = viewMode === "compact" || (viewMode === "auto" && window.innerWidth <= COMPACT_WIDTH);
+  document.body.classList.toggle("compact", compact);
+  $("modeButton").textContent = compact ? "完整版" : "縮小";
+}
+
+/** 精簡版只看今天最近收到的 3 則。 */
+async function renderCompactRecent() {
+  const today = todayIso();
+  const rows = (await store.historyBetween(parseIsoDate(today).getTime(), parseIsoDate(addDays(today, 1)).getTime()))
+    .filter((r) => !r.outgoing).slice(0, 3);
+  renderList($("compactList"), rows);
+  $("compactEmpty").hidden = rows.length > 0;
 }
 
 function renderList(ul, rows) {

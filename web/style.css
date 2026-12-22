@@ -212,6 +212,30 @@ button.big { min-height: 52px; padding: 10px 28px; font-size: 18px; }
   .roster-filters select { width: 40%; }
 }
 
+/* ---- 精簡版（縮小）：放在 Slide Over 或小視窗裡用 ---- */
+.compact-only { display: none; }
+body.compact .compact-only { display: block; }
+body.compact .full-only,
+body.compact .timeline,
+body.compact #rosterPanel,
+body.compact .history,
+body.compact #deviceLabel,
+body.compact .switch span { display: none !important; }
+body.compact .app { padding: 8px; gap: 8px; }
+body.compact .workspace { grid-template-columns: minmax(0, 1fr); }
+body.compact .card { padding: 12px; }
+body.compact h2 { font-size: 17px; margin-bottom: 8px; }
+body.compact #noticeForm { gap: 10px; }
+body.compact .row { flex-direction: column; align-items: stretch; gap: 10px; }
+body.compact .row.end { flex-direction: column-reverse; }
+body.compact .row.end button { width: 100%; }
+body.compact .topbar { gap: 8px; }
+body.compact .topbar button { padding: 8px 12px; }
+body.compact .state-label { font-size: 15px; }
+body.compact .field-head { flex-wrap: wrap; }
+body.compact #compactRecent .list li { padding: 8px 4px; }
+body.compact #compactRecent h3 { margin: 0 4px 4px; }
+
 /* 直立的小平板、手機 */
 @media (max-width: 700px) {
   .row { flex-direction: column; align-items: stretch; }
