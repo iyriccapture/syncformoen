@@ -17,6 +17,8 @@ public partial class MainWindow : Window
 
     /// <summary>有人在主畫面切換「這台要跳通知」。</summary>
     public event Action<bool>? PopupChanged;
+    /// <summary>有人在主畫面換「這台是 櫃檯／診間」。</summary>
+    public event Action<DeviceRole>? RoleChanged;
     /// <summary>按「診間精簡版」。</summary>
     public event Action? CompactRequested;
     /// <summary>快捷鍵改過了（精簡版也要跟著換）。</summary>
@@ -75,6 +77,10 @@ public partial class MainWindow : Window
         };
         CopyExtPath.Click += OnCopyExtensionPath;
         CompactMode.Click += (_, _) => CompactRequested?.Invoke();
+        FormToggle.Click += (_, _) => ShowForm(!FormBody.IsVisible);
+        RoleFront.Click += (_, _) => PickRole(DeviceRole.Front);
+        RoleRoom.Click += (_, _) => PickRole(DeviceRole.Room);
+        ApplyRole(store.Role);
         ToolTip.SetTip(CopyExtPath, "複製這台電腦的 Cent 擴充功能資料夾：\n" + ExtensionPathText +
             "\n在 Cent 的擴充功能頁按「載入未封裝項目」，貼上這個路徑。");
 
@@ -108,6 +114,38 @@ public partial class MainWindow : Window
     }
 
     private ClinicSession? _session;
+
+    private void PickRole(DeviceRole role)
+    {
+        var changed = role != _store.Role;
+        ApplyRole(role);
+        if (changed) RoleChanged?.Invoke(role);
+    }
+
+    /// <summary>
+    /// 依角色排畫面。櫃檯：「收到」放左邊、放大，送通知的表單預設收起。
+    /// 診間：表單打開，「送出」在前、「收到」縮小放後面。兩種都能送也能收。
+    /// </summary>
+    public void ApplyRole(DeviceRole role)
+    {
+        RoleFront.IsChecked = role == DeviceRole.Front;
+        RoleRoom.IsChecked = role == DeviceRole.Room;
+        var front = role == DeviceRole.Front;
+        HistoryGrid.ColumnDefinitions = new ColumnDefinitions(front ? "2*,12,*" : "2*,12,*");
+        Grid.SetColumn(ReceivedCard, front ? 0 : 2);
+        Grid.SetColumn(SentCard, front ? 2 : 0);
+        ShowForm(!front);
+    }
+
+    /// <summary>櫃檯模式切到時、或有人在表單上要送的時候，可以手動打開／收起表單。</summary>
+    private void ShowForm(bool open)
+    {
+        FormBody.IsVisible = open;
+        FormToggle.Content = open ? "▴ 收起" : "▾ 送出通知";
+    }
+
+    /// <summary>主畫面的「這台要跳通知」跟著角色換（App 換角色時呼叫）。</summary>
+    public void SetPopupChecked(bool on) => PopupToggle.IsChecked = on;
 
     private void ShowDeviceLabel() =>
         DeviceLabel.Text = "這台電腦：" + _config.DeviceName + (_store.PopupEnabled ? "" : "（不跳通知，收到的記在下方「收到」）");

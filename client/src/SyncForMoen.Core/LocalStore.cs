@@ -43,6 +43,16 @@ public sealed class LocalStore : IDisposable
         set => SetKv("popup_enabled", value ? "1" : "0");
     }
 
+    /// <summary>
+    /// 這台是櫃檯（以收到為主）還是診間（以送出為主）。兩種都能送也能收，只是畫面重點不同。
+    /// 沒設定過（從舊版更新上來）就看「這台要跳通知」：有跳的當櫃檯。
+    /// </summary>
+    public DeviceRole Role
+    {
+        get => GetKv("role") switch { "front" => DeviceRole.Front, "room" => DeviceRole.Room, _ => PopupEnabled ? DeviceRole.Front : DeviceRole.Room };
+        set => SetKv("role", value == DeviceRole.Front ? "front" : "room");
+    }
+
     /// <summary>這台電腦用「診間精簡版」（右上角小視窗）還是完整主畫面。下次開程式沿用。</summary>
     public bool CompactMode
     {
@@ -195,3 +205,6 @@ public sealed record HistoryEntry(Guid Id, long? Seq, bool Outgoing, string Payl
         }
     }
 }
+
+/// <summary>櫃檯：收到的通知最重要；診間：送出最重要。</summary>
+public enum DeviceRole { Front, Room }

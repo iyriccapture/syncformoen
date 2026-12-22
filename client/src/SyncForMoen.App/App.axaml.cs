@@ -44,9 +44,9 @@ public partial class App : Application
             if (config is null)
             {
                 var setup = new SetupWindow();
-                setup.Completed += (cfg, latestSeq, popup) =>
+                setup.Completed += (cfg, latestSeq, role) =>
                 {
-                    StartMain(cfg, latestSeq, popup);
+                    StartMain(cfg, latestSeq, role);
                     setup.Close();
                 };
                 setup.Closed += (_, _) => { if (_main is null) desktop.Shutdown(); };
@@ -61,13 +61,20 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private void StartMain(DeviceConfig config, long? joinedAtSeq, bool? popup)
+    private void StartMain(DeviceConfig config, long? joinedAtSeq, DeviceRole? role)
     {
         Directory.CreateDirectory(DataDir);
         LocalStore store = new(Path.Combine(DataDir, "local.db"));
         _store = store;
         if (joinedAtSeq is { } seq) _store.AdvanceSeq(seq);
-        if (popup is { } p) _store.PopupEnabled = p;
+        if (role is { } r)
+        {
+            // 剛設定好：櫃檯跳通知、用完整畫面；診間不跳、用精簡版。
+            _store.Role = r;
+            _store.PopupEnabled = r == DeviceRole.Front;
+            _store.CompactMode = r == DeviceRole.Room;
+        }
+        _log.Write("role " + _store.Role);
         _log.Write("popup " + (_store.PopupEnabled ? "on" : "off"));
         _store.PruneHistory(DateTimeOffset.UtcNow);
 
@@ -90,6 +97,14 @@ public partial class App : Application
         compact.Sent += _main.RefreshHistory;
         _main.CompactRequested += () => SwitchMode(true);
         _main.PicksChanged += compact.BuildPicks;
+        _main.RoleChanged += r =>
+        {
+            // 換角色：櫃檯跳通知、回完整畫面；診間不跳、換精簡版。之後都還能手動改。
+            store.Role = r;
+            _log.Write("role " + r);
+            _main.SetPopupChecked(r == DeviceRole.Front);
+            SwitchMode(r == DeviceRole.Room);
+        };
         compact.EditPicksRequested += async () =>
         {
             // 精簡版永遠在最上層，設定視窗也要在最上層才看得到。

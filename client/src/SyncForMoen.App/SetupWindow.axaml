@@ -16,10 +16,14 @@
       <TextBox x:Name="DeviceName" PlaceholderText="例如：櫃檯、診間 2、收款" MaxLength="40" />
     </StackPanel>
 
-    <StackPanel Spacing="2">
-      <CheckBox x:Name="PopupOn" Content="這台要跳通知" />
-      <TextBlock Text="櫃檯打勾；診間等其他電腦不用勾，收到的通知一樣會記在「收到」那欄。之後可在主畫面右上角改。"
-                 Foreground="#64748B" FontSize="12" TextWrapping="Wrap" Margin="28,0,0,0" />
+    <StackPanel Spacing="4">
+      <TextBlock Text="這台電腦是" Foreground="#475569" />
+      <StackPanel Orientation="Horizontal" Spacing="16">
+        <RadioButton x:Name="RoleFront" GroupName="role" Content="櫃檯（以收通知為主）" />
+        <RadioButton x:Name="RoleRoom" GroupName="role" Content="診間（以送通知為主）" />
+      </StackPanel>
+      <TextBlock Text="櫃檯：收到通知會跳視窗、發聲音，「收到」放最大。診間：開右上角的精簡版，專心送通知，不跳視窗（收到的一樣記下來）。之後可在主畫面右上角改。"
+                 Foreground="#64748B" FontSize="12" TextWrapping="Wrap" />
     </StackPanel>
 
     <StackPanel x:Name="JoinPanel">

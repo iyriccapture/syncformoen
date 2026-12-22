@@ -325,3 +325,21 @@ public class NotePickTests
         Assert.Equal("洗牙, 拆線", again.NotePicks);
     }
 }
+
+public class RoleTests
+{
+    [Fact]
+    public void RoleFollowsPopupUntilChosen()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"role-{Guid.NewGuid():N}.db");
+        using (var s = new LocalStore(path))
+        {
+            Assert.Equal(DeviceRole.Front, s.Role); // 舊版預設會跳通知 → 櫃檯
+            s.PopupEnabled = false;
+            Assert.Equal(DeviceRole.Room, s.Role);
+            s.Role = DeviceRole.Front;
+        }
+        using var again = new LocalStore(path);
+        Assert.Equal(DeviceRole.Front, again.Role);
+    }
+}
