@@ -102,16 +102,15 @@
     <div class="main-col">
     <!-- 精簡版：最近收到的通知 -->
     <section class="card compact-only" id="compactRecent">
-      <h3 class="received">最近收到</h3>
       <p id="compactEmpty" class="muted small">今天還沒有收到通知</p>
-      <ul id="compactList" class="list"></ul>
+      <ul id="compactList" class="compact-list"></ul>
     </section>
     <!-- 輸入下次預約 -->
-    <section class="card">
+    <section class="card form-card">
       <h2>下次預約通知</h2>
       <form id="noticeForm" autocomplete="off">
         <div class="row">
-          <label class="grow2 suggest-wrap">病人姓名
+          <label class="grow2 suggest-wrap f-name">病人姓名
             <input id="patientName" maxlength="50" required placeholder="打字搜尋今天的掛號名單（姓名或病編）" />
             <ul id="suggest" class="suggest" hidden></ul>
           </label>
@@ -120,7 +119,7 @@
           </label>
         </div>
         <div class="row">
-          <div class="grow2 field">
+          <div class="grow2 field f-when">
             <div class="field-head">
               <span>下次預約</span>
               <div class="segmented small" id="whenMode">
@@ -141,7 +140,7 @@
               <span id="afterDate" class="muted"></span>
             </div>
           </div>
-          <label class="grow1">時長（選填）
+          <label class="grow1 f-dur">時長（選填）
             <select id="duration">
               <option value="">不指定</option>
               <option value="15">15 分鐘</option>
@@ -154,12 +153,12 @@
             </select>
           </label>
         </div>
-        <label>內容（選填）
+        <label class="f-note">內容（選填）
           <textarea id="note" maxlength="500" rows="2" placeholder="例如：洗牙、拆線、看報告"></textarea>
         </label>
         <div class="row end">
-          <p id="formMessage" class="message grow2" role="status"></p>
-          <button id="sendButton" class="accent big" type="submit">送出通知</button>
+          <p id="formMessage" class="message grow2 f-msg" role="status"></p>
+          <button id="sendButton" class="accent big f-send" type="submit">送出通知</button>
         </div>
       </form>
     </section>

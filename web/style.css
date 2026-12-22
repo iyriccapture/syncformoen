@@ -212,7 +212,7 @@ button.big { min-height: 52px; padding: 10px 28px; font-size: 18px; }
   .roster-filters select { width: 40%; }
 }
 
-/* ---- 精簡版（縮小）：放在 Slide Over 或小視窗裡用 ---- */
+/* ---- 精簡版（縮小）：放在 Slide Over 或小視窗裡用，盡量矮 ---- */
 .compact-only { display: none; }
 body.compact .compact-only { display: block; }
 body.compact .full-only,
@@ -220,21 +220,57 @@ body.compact .timeline,
 body.compact #rosterPanel,
 body.compact .history,
 body.compact #deviceLabel,
-body.compact .switch span { display: none !important; }
-body.compact .app { padding: 8px; gap: 8px; }
-body.compact .workspace { grid-template-columns: minmax(0, 1fr); }
-body.compact .card { padding: 12px; }
-body.compact h2 { font-size: 17px; margin-bottom: 8px; }
-body.compact #noticeForm { gap: 10px; }
-body.compact .row { flex-direction: column; align-items: stretch; gap: 10px; }
-body.compact .row.end { flex-direction: column-reverse; }
-body.compact .row.end button { width: 100%; }
-body.compact .topbar { gap: 8px; }
-body.compact .topbar button { padding: 8px 12px; }
-body.compact .state-label { font-size: 15px; }
-body.compact .field-head { flex-wrap: wrap; }
-body.compact #compactRecent .list li { padding: 8px 4px; }
-body.compact #compactRecent h3 { margin: 0 4px 4px; }
+body.compact .form-card h2,
+body.compact .field-head > span,
+body.compact .switch span,
+body.compact #afterDate { display: none !important; }
+body.compact .app { padding: 6px; gap: 6px; }
+body.compact .workspace, body.compact .main-col { gap: 6px; }
+body.compact .card { padding: 8px; border-radius: 10px; }
+body.compact .topbar { gap: 6px; }
+body.compact .topbar button { min-height: 36px; padding: 4px 10px; font-size: 15px; }
+body.compact .dot { width: 10px; height: 10px; }
+body.compact .state-label { font-size: 14px; }
+body.compact .switch { padding: 0; }
+/* 欄位名稱藏起來（用提示文字），表單排成緊密的格子 */
+body.compact #noticeForm {
+  display: grid; gap: 6px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-areas: "name name" "when when" "dur note" "send send" "msg msg";
+}
+body.compact #noticeForm .row { display: contents; }
+body.compact #noticeForm label { font-size: 0; gap: 0; }
+body.compact .f-name { grid-area: name; }
+body.compact .f-when { grid-area: when; flex-direction: row; align-items: center; gap: 6px; }
+body.compact .f-when .field-head { flex: none; }
+body.compact .f-when > input, body.compact .f-when > .after { flex: 1; min-width: 0; }
+body.compact .f-dur { grid-area: dur; }
+body.compact .f-note { grid-area: note; }
+body.compact .f-msg { grid-area: msg; font-size: 13px; min-height: 0; }
+body.compact .f-send { grid-area: send; width: 100%; }
+body.compact #noticeForm input:not([type="checkbox"]), body.compact #noticeForm select { min-height: 40px; height: 40px; padding: 6px 10px; }
+body.compact #noticeForm select { padding-right: 30px !important; background-position: right 10px center; }
+body.compact #noticeForm textarea { min-height: 40px; height: 40px; padding: 8px 10px; resize: none; }
+body.compact .segmented.small button { min-height: 40px; padding: 2px 8px; font-size: 14px; }
+body.compact .after { gap: 4px; flex-wrap: nowrap; }
+body.compact .after .step { display: none; }
+body.compact .after input { width: 0; flex: 1; text-align: center; }
+body.compact .after select { width: 0; flex: 1.4; }
+body.compact .after > span { flex: none; }
+body.compact .f-send { min-height: 44px; padding: 6px; font-size: 17px; }
+/* 最近收到：一行 */
+body.compact #compactRecent { padding: 6px 10px; }
+body.compact #compactEmpty { margin: 2px 0; }
+.compact-list { list-style: none; margin: 0; padding: 0; }
+.compact-list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; line-height: 1.5; }
+.compact-list b { color: var(--accent-dark); }
+/* 跳出的通知也小一點 */
+body.compact .popup-backdrop { padding: 8px; }
+body.compact .popup { padding: 14px; gap: 4px; border-width: 2px; }
+body.compact .popup-patient { font-size: 22px; }
+body.compact .popup-when { font-size: 17px; }
+body.compact .popup-detail { font-size: 15px; }
+body.compact .popup-foot button { min-height: 44px; padding: 6px 20px; }
 
 /* 直立的小平板、手機 */
 @media (max-width: 700px) {

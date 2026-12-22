@@ -260,15 +260,30 @@ async function refresh() {
 function applyViewMode() {
   const compact = viewMode === "compact" || (viewMode === "auto" && window.innerWidth <= COMPACT_WIDTH);
   document.body.classList.toggle("compact", compact);
+  // 精簡版沒有欄位名稱，選單第一項直接寫「時長」、內容欄寫「內容」
+  $("duration").options[0].textContent = compact ? "時長" : "不指定";
+  const [dateBtn, afterBtn] = $("whenMode").querySelectorAll("button");
+  dateBtn.textContent = compact ? "日期" : "指定日期";
+  afterBtn.textContent = compact ? "幾週後" : "幾週／幾個月後";
+  $("note").placeholder = compact ? "內容（選填）" : "例如：洗牙、拆線、看報告";
+  $("patientName").placeholder = compact ? "病人姓名（打字找名單）" : "打字搜尋今天的掛號名單（姓名或病編）";
   $("modeButton").textContent = compact ? "完整版" : "縮小";
 }
 
-/** 精簡版只看今天最近收到的 3 則。 */
+/** 精簡版只看今天最近收到的 1 則，一行。 */
 async function renderCompactRecent() {
   const today = todayIso();
   const rows = (await store.historyBetween(parseIsoDate(today).getTime(), parseIsoDate(addDays(today, 1)).getTime()))
-    .filter((r) => !r.outgoing).slice(0, 3);
-  renderList($("compactList"), rows);
+    .filter((r) => !r.outgoing).slice(0, 1);
+  $("compactList").replaceChildren(
+    ...rows.map((r) => {
+      const n = r.notice;
+      const li = el("li");
+      li.append(el("b", null, "最近 "), `${n.patientName}　下次 ${whenText(n, true)}　${n.senderName} ${hhmm(r.at)}`);
+      li.title = [durationText(n.durationMinutes), n.note].filter(Boolean).join("　");
+      return li;
+    }),
+  );
   $("compactEmpty").hidden = rows.length > 0;
 }
 
