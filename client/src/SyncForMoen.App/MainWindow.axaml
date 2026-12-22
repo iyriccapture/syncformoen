@@ -132,8 +132,8 @@
                 <RadioButton x:Name="ModeDate" GroupName="when" Content="指定日期" IsChecked="True" />
                 <RadioButton x:Name="ModeAfter" GroupName="when" Content="幾週／幾個月後" />
               </StackPanel>
-              <Button x:Name="EditPicks" Grid.Column="2" Classes="link" Content="自訂快捷鍵"
-                      ToolTip.Tip="改「幾週後」和「時長」的快捷按鈕，只影響這台電腦" />
+              <Button x:Name="EditPicks" Grid.Column="2" Content="⚙ 快捷鍵設定" Padding="10,4" FontSize="13"
+                      ToolTip.Tip="改「幾週後」、「時長」和「內容」的快捷按鈕，只影響這台電腦" />
             </Grid>
             <WrapPanel x:Name="AfterPicksBar" ItemSpacing="6" LineSpacing="6" />
             <Panel>
@@ -155,10 +155,10 @@
             </Panel>
           </StackPanel>
           <StackPanel Grid.Column="2" Spacing="6">
-            <TextBlock Classes="label" Text="時長（選填）" />
+            <TextBlock Classes="label" Text="時長（分鐘，選填）" />
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <NumericUpDown x:Name="Duration" Minimum="1" Maximum="480" Increment="5" FormatString="0" Width="130"
-                             ToolTip.Tip="直接打分鐘數，或按下面的快捷鍵；空白就是不指定" />
+              <NumericUpDown x:Name="Duration" Minimum="1" Maximum="480" Increment="5" FormatString="0" Width="150"
+                             PlaceholderText="自己填" ToolTip.Tip="直接打分鐘數，或按下面的快捷鍵；空白就是不指定" />
               <TextBlock Text="分鐘" VerticalAlignment="Center" />
             </StackPanel>
             <WrapPanel x:Name="DurationPicksBar" ItemSpacing="6" LineSpacing="6" />
@@ -166,6 +166,7 @@
         </Grid>
         <StackPanel>
           <TextBlock Classes="label" Text="內容（選填）" />
+          <WrapPanel x:Name="NotePicksBar" ItemSpacing="6" LineSpacing="6" Margin="0,0,0,6" />
           <TextBox x:Name="Note" PlaceholderText="例如：洗牙、拆線、看報告" AcceptsReturn="True" TextWrapping="Wrap" Height="64" MaxLength="500" />
         </StackPanel>
         <Grid ColumnDefinitions="*,Auto">

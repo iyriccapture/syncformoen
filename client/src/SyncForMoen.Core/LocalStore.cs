@@ -64,6 +64,13 @@ public sealed class LocalStore : IDisposable
         set => SetKv("duration_picks", value);
     }
 
+    /// <summary>內容快捷詞，例如「洗牙, 拆線, 看報告」。沒設定過就用預設。</summary>
+    public string NotePicks
+    {
+        get => GetKv("note_picks") ?? QuickPicks.DefaultNotes;
+        set => SetKv("note_picks", value);
+    }
+
     public void Enqueue(OutboxItem item)
     {
         lock (_gate)

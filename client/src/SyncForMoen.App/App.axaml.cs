@@ -90,6 +90,13 @@ public partial class App : Application
         compact.Sent += _main.RefreshHistory;
         _main.CompactRequested += () => SwitchMode(true);
         _main.PicksChanged += compact.BuildPicks;
+        compact.EditPicksRequested += async () =>
+        {
+            // 精簡版永遠在最上層，設定視窗也要在最上層才看得到。
+            if (!await new QuickPicksWindow(store) { Topmost = true }.ShowDialog<bool>(compact)) return;
+            _main.RefreshPicks();
+            compact.BuildPicks();
+        };
 
         _connection.StateChanged += s => Dispatcher.UIThread.Post(() => { _main.ShowState(s); compact.ShowState(s); UpdateTray(s); });
         _connection.Published += (_, _) => Dispatcher.UIThread.Post(_main.RefreshHistory);

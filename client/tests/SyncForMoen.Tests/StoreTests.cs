@@ -295,3 +295,33 @@ public class RangeAndQuickPickTests
         Assert.True(again.CompactMode);
     }
 }
+
+public class NotePickTests
+{
+    [Fact]
+    public void ParsesAndTogglesNotePhrases()
+    {
+        var (items, error) = QuickPicks.ParseNotes("洗牙， 拆線、看報告,洗牙");
+        Assert.Null(error);
+        Assert.Equal(["洗牙", "拆線", "看報告"], items);
+        Assert.Equal("「這是一個超過二十個字的非常非常非常長的快捷詞」太長，每個最多 20 字", QuickPicks.ParseNotes("這是一個超過二十個字的非常非常非常長的快捷詞").Error);
+        Assert.Equal("洗牙", QuickPicks.ToggleNote("", "洗牙"));
+        Assert.Equal("洗牙、拆線", QuickPicks.ToggleNote("洗牙", "拆線"));
+        Assert.Equal("拆線", QuickPicks.ToggleNote("洗牙、拆線", "洗牙"));
+        Assert.True(QuickPicks.HasNote("洗牙、拆線", "拆線"));
+        Assert.False(QuickPicks.HasNote("洗牙拆線", "拆線"));
+    }
+
+    [Fact]
+    public void StoreKeepsNotePicks()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"notes-{Guid.NewGuid():N}.db");
+        using (var s = new LocalStore(path))
+        {
+            Assert.Equal(QuickPicks.DefaultNotes, s.NotePicks);
+            s.NotePicks = "洗牙, 拆線";
+        }
+        using var again = new LocalStore(path);
+        Assert.Equal("洗牙, 拆線", again.NotePicks);
+    }
+}

@@ -19,11 +19,13 @@ public partial class CompactWindow : Window
     private readonly Roster _roster = null!;
     private ConnectionState _state = ConnectionState.Connecting;
     private AfterInterval? _after;
-    private int? _duration;
-    private bool _moved;
+    /// <summary>右上角釘住的位置（右邊界 x、上邊界 y，實際像素）。拖過之後改記拖到的地方，縮放時右上角不動。</summary>
+    private PixelPoint? _anchor;
 
     /// <summary>按「完整版」。</summary>
     public event Action? FullRequested;
+    /// <summary>按「⚙ 快捷鍵」。</summary>
+    public event Action? EditPicksRequested;
     /// <summary>送出一則通知後（讓主畫面更新紀錄）。</summary>
     public event Action? Sent;
 
@@ -60,6 +62,9 @@ public partial class CompactWindow : Window
 
         Toggle.Click += (_, _) => SetOpen(!Panel.IsVisible);
         Full.Click += (_, _) => FullRequested?.Invoke();
+        EditPicks.Click += (_, _) => EditPicksRequested?.Invoke();
+        Duration.ValueChanged += (_, _) => MarkPicks();
+        Note.TextChanged += (_, _) => MarkPicks();
         HideButton.Click += (_, _) => Hide();
         Send.Click += OnSend;
         // 拖那一條可以移動；只是點一下就打開／收起。
@@ -68,11 +73,15 @@ public partial class CompactWindow : Window
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
             var start = Position;
             BeginMoveDrag(e);
-            if (Position != start) _moved = true;
+            if (Position != start) RememberAnchor();
             else SetOpen(!Panel.IsVisible);
         };
-        SizeChanged += (_, _) => { if (!_moved) PinTopRight(); };
-        Opened += (_, _) => PinTopRight();
+        // Windows 拖過視窗後，Avalonia 會把「依內容調整大小」關掉，之後就縮不回一條。
+        // 所以每次大小改變都重新打開它，並讓右上角留在原地。
+        SizeChanged += (_, _) => KeepAnchor();
+        // 不是程式自己擺的位置（同仁拖過去的），就記成新的右上角。
+        PositionChanged += (_, _) => { if (!_placing && IsVisible) RememberAnchor(); };
+        Opened += (_, _) => { SizeToContent = SizeToContent.WidthAndHeight; KeepAnchor(); };
         Closing += (_, e) =>
         {
             // 和主畫面一樣，X 只是收起來。
@@ -90,22 +99,39 @@ public partial class CompactWindow : Window
         Close();
     }
 
+    private bool _placing;
+
     public void SetOpen(bool open)
     {
+        SizeToContent = SizeToContent.WidthAndHeight;
         Panel.IsVisible = open;
-        Full.IsVisible = open; // 縮成一條時只留「打開」，不顯示「完整版」
+        Full.IsVisible = EditPicks.IsVisible = open; // 縮成一條時只留「打開」，不顯示「完整版」
         Toggle.Content = open ? "▴ 縮小" : "▾ 打開";
         if (open) PatientName.Focus();
     }
 
-    /// <summary>貼到主螢幕工作區的右上角。</summary>
-    public void PinTopRight()
+    private double Scale => (Screens.ScreenFromWindow(this) ?? Screens.Primary)?.Scaling ?? 1;
+
+    /// <summary>記下現在右上角的位置（拖動之後）。</summary>
+    private void RememberAnchor() =>
+        _anchor = new PixelPoint(Position.X + (int)(Bounds.Width * Scale), Position.Y);
+
+    /// <summary>讓右上角留在記下的位置；沒拖過就貼主螢幕工作區右上角。不會跑出螢幕外。</summary>
+    public void KeepAnchor()
     {
+        SizeToContent = SizeToContent.WidthAndHeight;
         var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
         if (screen is null) return;
         var area = screen.WorkingArea;
-        var width = (int)(Bounds.Width * screen.Scaling);
-        Position = new PixelPoint(area.Right - width - (int)(8 * screen.Scaling), area.Y + (int)(8 * screen.Scaling));
+        var scale = screen.Scaling;
+        var width = (int)(Bounds.Width * scale);
+        var height = (int)(Bounds.Height * scale);
+        var anchor = _anchor ?? new PixelPoint(area.Right - (int)(8 * scale), area.Y + (int)(8 * scale));
+        var x = Math.Clamp(anchor.X - width, area.X, Math.Max(area.X, area.Right - width));
+        var y = Math.Clamp(anchor.Y, area.Y, Math.Max(area.Y, area.Bottom - height));
+        _placing = true;
+        try { Position = new PixelPoint(x, y); }
+        finally { _placing = false; }
     }
 
     public void ShowState(ConnectionState s)
@@ -154,18 +180,28 @@ public partial class CompactWindow : Window
         foreach (var m in QuickPicks.ParseDurations(_store.DurationPicks).Items)
         {
             var b = new Button { Content = QuickPicks.DurationButton(m), Tag = m, Classes = { "pick" } };
-            b.Click += (_, _) => { _duration = _duration == m ? null : m; MarkPicks(); };
+            b.Click += (_, _) => Duration.Value = Duration.Value == m ? null : m;
             DurationPicks.Children.Add(b);
         }
+        NotePicks.Children.Clear();
+        foreach (var phrase in QuickPicks.ParseNotes(_store.NotePicks).Items)
+        {
+            var b = new Button { Content = phrase, Tag = phrase, Classes = { "pick" } };
+            b.Click += (_, _) => Note.Text = QuickPicks.ToggleNote(Note.Text, phrase);
+            NotePicks.Children.Add(b);
+        }
         if (_after is not null && !AfterPicks.Children.Any(c => Equals(c.Tag, _after))) _after = null;
-        if (_duration is { } d && !DurationPicks.Children.Any(c => Equals(c.Tag, d))) _duration = null;
         MarkPicks();
     }
+
+    private int? CurrentDuration => Duration.Value is { } v && v >= 1 ? (int)v : null;
 
     private void MarkPicks()
     {
         foreach (var b in AfterPicks.Children.OfType<Button>()) b.Classes.Set("on", Equals(b.Tag, _after));
-        foreach (var b in DurationPicks.Children.OfType<Button>()) b.Classes.Set("on", b.Tag is int m && m == _duration);
+        var d = CurrentDuration;
+        foreach (var b in DurationPicks.Children.OfType<Button>()) b.Classes.Set("on", b.Tag is int m && m == d);
+        foreach (var b in NotePicks.Children.OfType<Button>()) b.Classes.Set("on", b.Tag is string p && QuickPicks.HasNote(Note.Text, p));
     }
 
     private async void OnSend(object? sender, RoutedEventArgs e)
@@ -192,7 +228,7 @@ public partial class CompactWindow : Window
             NextDate = date,
             NextDateTo = dateTo,
             After = _after,
-            DurationMinutes = _duration,
+            DurationMinutes = CurrentDuration,
             Note = string.IsNullOrWhiteSpace(Note.Text) ? null : Note.Text.Trim(),
             SenderName = _config.DeviceName,
             CreatedAt = DateTimeOffset.Now,
@@ -212,7 +248,7 @@ public partial class CompactWindow : Window
             RosterList.SelectedItem = null;
             NextDate.SelectedDate = null;
             _after = null;
-            _duration = null;
+            Duration.Value = null;
             MarkPicks();
             Say(_state == ConnectionState.Connected ? $"已送出 {notice.PatientName}" : $"已存下 {notice.PatientName}，連線恢復後自動送出", Brushes.SeaGreen);
             Sent?.Invoke();

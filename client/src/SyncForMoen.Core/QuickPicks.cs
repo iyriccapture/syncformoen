@@ -11,6 +11,8 @@ public static partial class QuickPicks
 {
     public const string DefaultAfter = "1-4週, 4-6週, 3個月, 6個月";
     public const string DefaultDurations = "15, 30, 60";
+    public const string DefaultNotes = "洗牙, 拆線, 看報告, 補牙, 根管治療, 回診";
+    public const int MaxNoteLength = 20;
     public const int MaxCount = 12;
 
     private static readonly char[] Separators = [',', '，', '、', ';', '；', '\n', '\r'];
@@ -50,6 +52,32 @@ public static partial class QuickPicks
         }
         return Check(list);
     }
+
+    /// <summary>內容快捷詞，例如「洗牙, 拆線, 看報告」。每個最多 20 字。</summary>
+    public static (IReadOnlyList<string> Items, string? Error) ParseNotes(string? text)
+    {
+        var list = new List<string>();
+        foreach (var raw in Split(text))
+        {
+            if (raw.Length > MaxNoteLength) return (list, $"「{raw}」太長，每個最多 {MaxNoteLength} 字");
+            list.Add(raw);
+        }
+        return Check(list);
+    }
+
+    public static string FormatNotes(IEnumerable<string> items) => string.Join(", ", items);
+
+    /// <summary>按內容快捷詞：還沒有就加在後面（用「、」隔開），已經有就拿掉。</summary>
+    public static string ToggleNote(string? current, string phrase)
+    {
+        var parts = (current ?? "").Split('、', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (parts.Remove(phrase)) return string.Join("、", parts);
+        var text = (current ?? "").Trim();
+        return text.Length == 0 ? phrase : text + "、" + phrase;
+    }
+
+    public static bool HasNote(string? current, string phrase) =>
+        (current ?? "").Split('、', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(phrase);
 
     public static string FormatAfter(IEnumerable<AfterInterval> items) => string.Join(", ", items.Select(i => i.ShortText));
 

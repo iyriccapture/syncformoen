@@ -64,6 +64,7 @@ public partial class MainWindow : Window
             ShowAfterDate();
         };
         Duration.ValueChanged += (_, _) => MarkPicks();
+        Note.TextChanged += (_, _) => MarkPicks();
         ShowAfterDate();
         BuildPicks();
         EditPicks.Click += async (_, _) =>
@@ -164,6 +165,9 @@ public partial class MainWindow : Window
 
     private int? CurrentDuration => Duration.Value is { } d && d >= 1 ? (int)d : null;
 
+    /// <summary>快捷鍵在別的地方（精簡版）改過了，重排一次。</summary>
+    public void RefreshPicks() => BuildPicks();
+
     /// <summary>依這台電腦存的設定，排出「幾週後」和「時長」的快捷按鈕。</summary>
     private void BuildPicks()
     {
@@ -184,6 +188,14 @@ public partial class MainWindow : Window
         var clear = new Button { Content = "不指定", Classes = { "pick" } };
         clear.Click += (_, _) => Duration.Value = null;
         DurationPicksBar.Children.Add(clear);
+        NotePicksBar.Children.Clear();
+        foreach (var phrase in QuickPicks.ParseNotes(_store.NotePicks).Items)
+        {
+            var b = new Button { Content = phrase, Tag = phrase, Classes = { "pick" } };
+            b.Click += (_, _) => Note.Text = QuickPicks.ToggleNote(Note.Text, phrase);
+            NotePicksBar.Children.Add(b);
+        }
+        NotePicksBar.IsVisible = NotePicksBar.Children.Count > 0;
         MarkPicks();
     }
 
@@ -203,6 +215,8 @@ public partial class MainWindow : Window
         var after = ModeAfter.IsChecked == true ? CurrentAfter : null;
         foreach (var b in AfterPicksBar.Children.OfType<Button>())
             b.Classes.Set("on", after is not null && b.Tag is AfterInterval a && a.Amount == after.Amount && a.Last == after.Last && a.Unit == after.Unit);
+        foreach (var b in NotePicksBar.Children.OfType<Button>())
+            b.Classes.Set("on", b.Tag is string phrase && QuickPicks.HasNote(Note.Text, phrase));
         var d = CurrentDuration;
         foreach (var b in DurationPicksBar.Children.OfType<Button>())
             b.Classes.Set("on", b.Tag is int m ? m == d : d is null);
