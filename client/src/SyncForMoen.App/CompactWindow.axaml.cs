@@ -67,18 +67,25 @@ public partial class CompactWindow : Window
         Note.TextChanged += (_, _) => MarkPicks();
         HideButton.Click += (_, _) => Hide();
         Send.Click += OnSend;
-        // 拖那一條可以移動；只是點一下就打開／收起。
+        // 拖那一條只會移動視窗，不會打開或收起（之前按下去就切換，拖動時會一直縮放閃爍）。
+        // 打開／收起只用「▾ 打開」「▴ 收成一條」按鈕。
         Bar.PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-            var start = Position;
-            BeginMoveDrag(e);
-            if (Position != start) RememberAnchor();
-            else SetOpen(!Panel.IsVisible);
+            _dragging = true;
+            try { BeginMoveDrag(e); }
+            finally { _dragging = false; }
+            RememberAnchor();
         };
+        Bar.PointerReleased += (_, _) => { _dragging = false; RememberAnchor(); };
         // Windows 拖過視窗後，Avalonia 會把「依內容調整大小」關掉，之後就縮不回一條。
-        // 所以每次大小改變都重新打開它，並讓右上角留在原地。
-        SizeChanged += (_, _) => KeepAnchor();
+        // 所以內容真的變大變小時才重新打開它，並讓右上角留在原地；拖動中、大小沒變都不動位置。
+        SizeChanged += (_, e) =>
+        {
+            if (_dragging) return;
+            if (Math.Abs(e.NewSize.Width - e.PreviousSize.Width) < 1 && Math.Abs(e.NewSize.Height - e.PreviousSize.Height) < 1) return;
+            KeepAnchor();
+        };
         // 不是程式自己擺的位置（同仁拖過去的），就記成新的右上角。
         PositionChanged += (_, _) => { if (!_placing && IsVisible) RememberAnchor(); };
         Opened += (_, _) => { SizeToContent = SizeToContent.WidthAndHeight; KeepAnchor(); };
@@ -100,6 +107,7 @@ public partial class CompactWindow : Window
     }
 
     private bool _placing;
+    private bool _dragging;
 
     public void SetOpen(bool open)
     {
