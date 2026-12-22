@@ -294,3 +294,22 @@ body.compact .popup-foot button { min-height: 44px; padding: 6px 20px; }
   .timeline .spacer { flex-basis: 100%; height: 0; }
   .switch span { font-size: 15px; }
 }
+
+/* 很窄的視窗（Slide Over、小視窗）用完整版時：右上角按鈕不折行，時間線排成兩行 */
+@media (max-width: 480px) {
+  .app { padding: 10px; }
+  .topbar { gap: 6px; }
+  .topbar button { flex: none; white-space: nowrap; min-height: 40px; padding: 4px 10px; font-size: 15px; }
+  .state-label, #deviceLabel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .state-label { font-size: 15px; }
+  .switch { padding: 4px 0; }
+  .switch span { display: none; }
+  .timeline { padding: 8px; gap: 6px; }
+  .timeline input[type="date"] { flex: 1; width: auto; }
+  .timeline button { white-space: nowrap; min-width: 0; padding: 4px 10px; min-height: 44px; }
+  .timeline input[type="date"] { padding: 6px 8px; min-height: 44px; }
+  .session-group { width: 100%; }
+  .session-group .segmented { flex: 1; }
+  .session-group .segmented button { flex: 1; padding: 4px 6px; min-width: 0; white-space: nowrap; }
+  .segmented button { white-space: nowrap; }
+}
