@@ -78,7 +78,8 @@ public partial class App : Application
         _store.PruneHistory(DateTimeOffset.UtcNow);
 
         _connection = new RelayConnection(config, _store, _log.Write);
-        _main = new MainWindow(config, _store, _connection, _roster);
+        var cards = new CardNotices(config, store, _connection);
+        _main = new MainWindow(config, _store, _connection, _roster, cards);
         _main.PopupChanged += on => _log.Write("popup " + (on ? "on" : "off"));
         _main.Closing += (_, e) =>
         {
@@ -90,10 +91,11 @@ public partial class App : Application
         _desktop.MainWindow = _main;
 
         // 診間精簡版：右上角的小視窗，和主畫面共用連線、名單、快捷鍵。
-        var compact = new CompactWindow(config, _store, _connection, _roster);
+        var compact = new CompactWindow(config, _store, _connection, _roster, cards);
         _compact = compact;
         compact.FullRequested += () => SwitchMode(false);
         compact.Sent += _main.RefreshHistory;
+        _main.CardSent += compact.RefreshCards;
         _main.CompactRequested += () => SwitchMode(true);
         _main.PicksChanged += compact.BuildPicks;
         _main.RoleChanged += r =>
@@ -119,6 +121,7 @@ public partial class App : Application
             // 通知已經記進「收到」紀錄；只有開了「這台要跳通知」的電腦才跳視窗、發聲音。
             if (store.PopupEnabled) NotificationWindow.Present(n.Notice);
             _main.RefreshHistory();
+            compact.RefreshCards();
         });
 
         _roster.Changed += () => Dispatcher.UIThread.Post(() => { _main.RefreshRoster(); compact.RefreshRoster(); });

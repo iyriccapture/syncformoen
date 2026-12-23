@@ -78,8 +78,8 @@ public partial class NotificationWindow : Window
         var panel = new StackPanel { Spacing = 3 };
         panel.Children.Add(new TextBlock { Text = $"{n.SenderName}・{n.CreatedAt.ToLocalTime():HH:mm}", Classes = { "sub" } });
         panel.Children.Add(new TextBlock { Text = n.PatientName, FontSize = 24, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(new TextBlock { Text = n.WhenText(), FontSize = 17, FontWeight = FontWeight.Bold, Foreground = Palette.Get("BrandDark"), TextWrapping = TextWrapping.Wrap });
-        var detail = string.Join("・", new[] { n.DurationText, n.Note, n.RecordNo is { } no ? "病編 " + no : null }.Where(x => x is not null));
+        panel.Children.Add(new TextBlock { Text = n.WhenText(), FontSize = 17, FontWeight = FontWeight.Bold, Foreground = n.IsCard ? Palette.Ok : Palette.Get("BrandDark"), TextWrapping = TextWrapping.Wrap });
+        var detail = string.Join("・", new[] { n.DurationText, n.ExtraNote, n.RecordNo is { } no ? "病編 " + no : null }.Where(x => x is not null));
         if (detail.Length > 0) panel.Children.Add(new TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap });
         var ok = new Button { Content = "知道了", Classes = { "accent" }, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Padding = new Thickness(0, 8), Margin = new Thickness(0, 8, 0, 0) };
         ok.Click += (_, _) => Dismiss(n);

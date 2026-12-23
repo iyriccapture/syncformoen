@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:SyncForMoen.App"
         xmlns:core="clr-namespace:SyncForMoen.Core;assembly=SyncForMoen.Core"
         x:Class="SyncForMoen.App.CompactWindow"
         Title="連動軟體（精簡）" SizeToContent="WidthAndHeight" CanResize="False"
@@ -33,7 +34,7 @@
       </Grid>
       </Border>
       <!-- 精簡版：左邊名單、右邊表單 -->
-      <Grid x:Name="Panel" ColumnDefinitions="236,Auto" IsVisible="False">
+      <Grid x:Name="Panel" ColumnDefinitions="304,Auto" IsVisible="False">
         <DockPanel Height="456" VerticalAlignment="Top" Margin="12,14,0,0">
           <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="4,0,0,8">
             <TextBlock x:Name="RosterHeader" Classes="h2" Text="名單" FontSize="15" VerticalAlignment="Center" />
@@ -48,13 +49,14 @@
           <TextBlock x:Name="RosterEmpty" DockPanel.Dock="Top" Classes="sub" TextWrapping="Wrap" Margin="4,4" />
           <ListBox x:Name="RosterList" Classes="rows" Background="Transparent">
             <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="core:RosterEntry">
-                <Grid ColumnDefinitions="48,*">
+              <DataTemplate x:DataType="local:RosterRow">
+                <Grid ColumnDefinitions="48,*,Auto">
                   <TextBlock Text="{Binding TimeText}" Foreground="{StaticResource Ink2}" FontSize="14" />
                   <StackPanel Grid.Column="1">
                     <TextBlock Text="{Binding Name}" FontWeight="Bold" />
                     <TextBlock Classes="sub" FontSize="12" Text="{Binding SubText}" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
+                  <Button Grid.Column="2" Classes="card" Classes.done="{Binding Notified}" Content="{Binding CardText}" ToolTip.Tip="{Binding CardTip}" Click="OnCard" />
                 </Grid>
               </DataTemplate>
             </ListBox.ItemTemplate>

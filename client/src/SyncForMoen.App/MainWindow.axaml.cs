@@ -13,6 +13,7 @@ public partial class MainWindow : Window
     private readonly LocalStore _store;
     private readonly RelayConnection _connection;
     private readonly Roster _roster;
+    private readonly CardNotices _cards;
     private ConnectionState _state = ConnectionState.Connecting;
 
     /// <summary>有人在主畫面切換「這台要跳通知」。</summary>
@@ -23,17 +24,20 @@ public partial class MainWindow : Window
     public event Action? CompactRequested;
     /// <summary>快捷鍵改過了（精簡版也要跟著換）。</summary>
     public event Action? PicksChanged;
+    /// <summary>在名單上按了「寫卡」（精簡版的名單也要標「已通知」）。</summary>
+    public event Action? CardSent;
 
     // 設計工具用
-    public MainWindow() : this(null!, null!, null!, null!) { }
+    public MainWindow() : this(null!, null!, null!, null!, null!) { }
 
-    public MainWindow(DeviceConfig config, LocalStore store, RelayConnection connection, Roster roster)
+    public MainWindow(DeviceConfig config, LocalStore store, RelayConnection connection, Roster roster, CardNotices cards)
     {
         InitializeComponent();
         _config = config;
         _store = store;
         _connection = connection;
         _roster = roster;
+        _cards = cards;
         if (config is null) return;
 
         PatientName.ItemFilter = (query, item) => item is RosterPatient p &&
@@ -99,9 +103,9 @@ public partial class MainWindow : Window
         RosterList.SelectionChanged += (_, _) =>
         {
             // 點名單上的人，直接帶入姓名和病編。
-            if (RosterList.SelectedItem is not RosterEntry r) return;
-            PatientName.Text = r.Patient.Name;
-            RecordNo.Text = r.Patient.RecordNo;
+            if (RosterList.SelectedItem is not RosterRow { Entry.Patient: var p }) return;
+            PatientName.Text = p.Name;
+            RecordNo.Text = p.RecordNo;
             FormMessage.Text = "";
         };
         Send.Click += OnSend;
@@ -382,9 +386,28 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>名單上的「寫卡」：直接送出，櫃檯會跳「可以寫卡了」。</summary>
+    private async void OnCard(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not RosterRow row) return;
+        try
+        {
+            if (!await _cards.SendAsync(row.Entry.Patient)) return;
+            FormMessage.Foreground = Palette.Ok;
+            FormMessage.Text = row.SentText(_state);
+            RefreshHistory();
+            CardSent?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            ShowProblem("寫卡通知送出失敗：" + ex.Message);
+        }
+    }
+
     public void RefreshHistory()
     {
         ShowState(_state);
+        RosterRow.Refresh(RosterList, _cards.Today());
         var day = TimelineDay;
         var entries = _store.HistoryOn(day).Where(x => InSession(x.At)).ToList();
         var sent = entries.Where(x => x.Outgoing).Select(HistoryRow.From).OfType<HistoryRow>().ToList();
@@ -429,7 +452,7 @@ public partial class MainWindow : Window
             .Where(e => doctor is null or AllDoctors || e.Patient.Doctor == doctor)
             .Where(e => q.Length == 0 || Roster.Fold(e.Patient.Name).Contains(q, StringComparison.Ordinal) || Roster.Fold(e.Patient.RecordNo).Contains(q, StringComparison.Ordinal))
             .ToList();
-        RosterList.ItemsSource = shown;
+        RosterList.ItemsSource = RosterRow.From(shown, _cards.Today());
         RosterHeader.Text = $"{(_session is { } s ? s.Text() : "今天")}名單 {shown.Count}";
         RosterEmpty.Text = !isToday ? "掛號名單只有今天的，按「今天」回來"
             : _rosterEntries.Count == 0 ? "還沒收到今天的掛號名單。請在有開掛號系統的電腦打開名單頁。"
@@ -447,7 +470,7 @@ public sealed record HistoryRow(string Time, string Name, string When, string De
     public static HistoryRow? From(HistoryEntry e)
     {
         if (e.Notice is not { } n) return null;
-        var detail = string.Join("・", new[] { e.Outgoing ? null : "來自 " + n.SenderName, n.DurationText, n.Note,
+        var detail = string.Join("・", new[] { e.Outgoing ? null : "來自 " + n.SenderName, n.DurationText, n.ExtraNote,
             n.RecordNo is null ? null : "病編 " + n.RecordNo }.Where(x => x is not null));
         var (status, brush) = !e.Outgoing ? ("", Brushes.Transparent)
             : e.Confirmed ? ("已送出", Palette.Ok) : ("等待送出", Palette.Wait);

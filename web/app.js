@@ -2,7 +2,7 @@
 // 依日期和診次看送出／收到紀錄，旁邊是診所電腦即時分享過來的今天掛號名單（只放記憶體）。
 
 import {
-  AFTER_PICKS, DURATION_PICKS, NOTE_PICKS, SESSION_TEXT, addDays, afterFrom, afterLast, dateText, durationText, fold, hasNote, hhmm, localIsoTimestamp, lookupId,
+  AFTER_PICKS, DURATION_PICKS, NOTE_PICKS, SESSION_TEXT, addDays, afterFrom, afterLast, cardKey, cardNotice, dateText, durationText, extraNote, fold, hasNote, hhmm, isCard, localIsoTimestamp, lookupId,
   maxAfter, mergeRosters, normalizeCode, parseIsoDate, patientMinutes, sessionOf, sessionOfMinutes,
   todayIso, toggleNote, unwrapClinicKey, whenText,
 } from "./core.js";
@@ -20,6 +20,8 @@ let timelineDay = todayIso();
 let followToday = true;
 let session = "all";
 let when = "date"; // "date"＝選日期、"custom"＝自己填幾週後，或 AFTER_PICKS 裡的一個快捷鍵
+let cardsToday = new Set(); // 今天通知過寫卡的病人（自己送的、別台送來的都算）
+const cardSentAt = new Map(); // 擋連點：剛剛才送過的病人
 const rosters = new Map(); // 裝置 id → 那台電腦最新的名單
 let viewMode = "full"; // full／compact：只在按右上角「縮小／放大」時切換，每台平板記住上次的畫面
 
@@ -256,6 +258,7 @@ async function refresh() {
   $("sentEmpty").hidden = sent.length > 0;
   $("receivedEmpty").hidden = received.length > 0;
   $("nextDay").disabled = $("todayButton").hidden = timelineDay >= todayIso(); // 已經是今天就不用「今天」按鈕
+  await loadCards();
   renderRoster();
   renderCompactRecent();
 }
@@ -278,7 +281,7 @@ async function renderCompactRecent() {
       const n = r.notice;
       const li = el("li");
       li.append(el("b", null, "最近 "), `${n.patientName}　${whenText(n, true)}　${n.senderName} ${hhmm(r.at)}`);
-      li.title = [durationText(n.durationMinutes), n.note].filter(Boolean).join("　");
+      li.title = [durationText(n.durationMinutes), extraNote(n)].filter(Boolean).join("　");
       return li;
     }),
   );
@@ -293,7 +296,7 @@ function renderList(ul, rows) {
       const body = el("div", "body");
       const title = el("div", "title", n.patientName);
       body.append(title, el("div", null, whenText(n, true)));
-      const detail = [r.outgoing ? null : `來自 ${n.senderName}`, durationText(n.durationMinutes), n.note,
+      const detail = [r.outgoing ? null : `來自 ${n.senderName}`, durationText(n.durationMinutes), extraNote(n),
         n.recordNo ? "病編 " + n.recordNo : null].filter(Boolean).join("・");
       if (detail) body.append(el("div", "sub", detail));
       li.append(el("div", "time", hhmm(r.at)), body);
@@ -383,6 +386,52 @@ function pick(p) {
   card.classList.add("flash");
 }
 
+// ---- 名單上的「寫卡」：直接送出，櫃檯會跳「可以寫卡了」 ----
+
+async function loadCards() {
+  const today = todayIso();
+  const rows = await store.historyBetween(parseIsoDate(today).getTime(), parseIsoDate(addDays(today, 1)).getTime());
+  cardsToday = new Set(rows.filter((r) => isCard(r.notice)).map((r) => cardKey(r.notice.patientName, r.notice.recordNo)));
+}
+
+function cardButton(p) {
+  const key = cardKey(p.name, p.recordNo);
+  const done = cardsToday.has(key);
+  const b = el("button", done ? "card-button done" : "card-button", done ? "已通知" : "寫卡");
+  b.type = "button";
+  b.setAttribute("aria-label", done ? `${p.name} 已通知寫卡，再按一次會再通知` : `通知櫃檯可以寫 ${p.name} 的卡`);
+  b.onclick = (e) => {
+    e.stopPropagation(); // 不要順便把病人帶進表單
+    sendCard(p, key);
+  };
+  return b;
+}
+
+async function sendCard(p, key) {
+  if (Date.now() - (cardSentAt.get(key) ?? 0) < 5000) return; // 連點只送一次
+  cardSentAt.set(key, Date.now());
+  try {
+    await conn.send(cardNotice(p, config.deviceName));
+    showToast(state === "connected" ? `已通知：可以寫 ${p.name} 的卡了` : `已存下 ${p.name} 的寫卡通知，連上後會自動送出`);
+  } catch (err) {
+    cardSentAt.delete(key);
+    showToast(`寫卡通知送出失敗：${err.message}`, true);
+  }
+  refresh();
+}
+
+let toastTimer;
+
+/** 畫面下方短暫出現的一句話；名單可能捲在表單外面，所以不寫在表單裡。 */
+function showToast(text, bad = false) {
+  const t = $("toast");
+  t.textContent = text;
+  t.classList.toggle("bad", bad);
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), bad ? 8000 : 3000);
+}
+
 function renderRoster() {
   const isToday = timelineDay === todayIso();
   const all = isToday ? todaysPatients() : [];
@@ -419,7 +468,7 @@ function renderRoster() {
       const li = el("li");
       const body = el("div", "body");
       body.append(el("div", "title", p.name), el("div", "sub", patientSub(p)));
-      li.append(el("div", "time", p.time || hhmm(p.firstSeen)), body);
+      li.append(el("div", "time", p.time || hhmm(p.firstSeen)), body, cardButton(p));
       li.onclick = () => pick(p);
       return li;
     }),
@@ -579,8 +628,8 @@ async function onNotice({ id, notice, at }) {
   if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
   if (document.visibilityState !== "visible" && "Notification" in window && Notification.permission === "granted") {
     const reg = await navigator.serviceWorker?.getRegistration();
-    const title = `${notice.patientName}　下次 ${whenText(notice, true)}`;
-    const body = `來自 ${notice.senderName}` + (notice.note ? "：" + notice.note : "");
+    const title = `${notice.patientName}　${isCard(notice) ? "" : "下次 "}${whenText(notice, true)}`;
+    const body = `來自 ${notice.senderName}` + (extraNote(notice) ? "：" + extraNote(notice) : "");
     if (reg) reg.showNotification(title, { body, tag: id, icon: "/icon-192.png" }).catch(() => {});
   }
 }
@@ -599,7 +648,8 @@ function showPopup() {
   $("popupHeader").textContent = `${n.senderName}・${hhmm(Date.parse(n.createdAt) || item.at)}`;
   $("popupPatient").textContent = n.patientName;
   $("popupWhen").textContent = whenText(n);
-  $("popupDetail").textContent = [durationText(n.durationMinutes), n.note, n.recordNo ? "病編 " + n.recordNo : null].filter(Boolean).join("・");
+  $("popupWhen").classList.toggle("card-ready", isCard(n));
+  $("popupDetail").textContent = [durationText(n.durationMinutes), extraNote(n), n.recordNo ? "病編 " + n.recordNo : null].filter(Boolean).join("・");
   showPopupMore();
   $("popup").hidden = false;
   $("popupOk").onclick = () => {

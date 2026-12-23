@@ -3,9 +3,17 @@ using System.Text.Json.Serialization;
 
 namespace SyncForMoen.Core;
 
-/// <summary>A 電腦輸入的「下次預約」通知。整份加密後才離開電腦。</summary>
+/// <summary>
+/// A 電腦輸入的「下次預約」通知，或名單上按「寫卡」的「可以寫卡了」通知（Type = card）。整份加密後才離開電腦。
+/// </summary>
 public sealed record AppointmentNotice
 {
+    /// <summary>
+    /// 空的是下次預約；"card" 是可以寫卡了。寫卡和下次預約走同一種訊息（種類 appt），中繼站不用改；
+    /// 1.3.0 以前的電腦不認得這個欄位，會照一般通知跳出來，內容寫「可以寫卡了」，不會漏掉。
+    /// </summary>
+    public string? Type { get; init; }
+    [JsonIgnore] public bool IsCard => Type == CardType;
     public required string PatientName { get; init; }
     public string? RecordNo { get; init; }
     /// <summary>下次預約日。選「幾週／幾個月後」時是送出當天算出來的日子。</summary>
@@ -21,9 +29,26 @@ public sealed record AppointmentNotice
     public required DateTimeOffset CreatedAt { get; init; }
 
     public const string Kind = "appt";
+    public const string CardType = "card";
+    public const string CardText = "可以寫卡了";
     public const int MaxNameLength = 50;
     public const int MaxNoteLength = 500;
     public const int MaxDurationMinutes = 480;
+
+    /// <summary>名單上按「寫卡」要送的通知。</summary>
+    public static AppointmentNotice ForCard(RosterPatient p, string senderName, DateTimeOffset now) => new()
+    {
+        Type = CardType,
+        PatientName = p.Name,
+        RecordNo = p.RecordNo.Length > 0 ? p.RecordNo : null,
+        NextDate = DateOnly.FromDateTime(now.DateTime), // 必填欄位，給舊版電腦看的；新版不顯示
+        Note = CardText,
+        SenderName = senderName,
+        CreatedAt = now,
+    };
+
+    /// <summary>畫面上要另外顯示的內容。寫卡通知的內容已經在 WhenText 裡，不重複。</summary>
+    [JsonIgnore] public string? ExtraNote => IsCard ? null : Note;
 
     /// <summary>回傳錯誤訊息（中文），沒問題回 null。</summary>
     public string? Validate()
@@ -39,9 +64,10 @@ public sealed record AppointmentNotice
         return null;
     }
 
-    /// <summary>「2027/3/19（五）」、「3 個月後・2027/3/19（五）」或區段「4-6 週後・2027/1/18（一）～2027/2/1（一）」。</summary>
+    /// <summary>「2027/3/19（五）」、「3 個月後・2027/3/19（五）」或區段「4-6 週後・2027/1/18（一）～2027/2/1（一）」；寫卡通知是「可以寫卡了」。</summary>
     public string WhenText(string dateFormat = "yyyy/M/d（ddd）")
     {
+        if (IsCard) return CardText;
         var date = NextDate.ToString(dateFormat, Zh);
         if (After is not { } a) return date;
         return NextDateTo is { } to && to > NextDate ? $"{a}・{date}～{to.ToString(dateFormat, Zh)}" : $"{a}・{date}";

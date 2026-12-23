@@ -17,6 +17,7 @@ public partial class CompactWindow : Window
     private readonly LocalStore _store = null!;
     private readonly RelayConnection _connection = null!;
     private readonly Roster _roster = null!;
+    private readonly CardNotices _cards = null!;
     private ConnectionState _state = ConnectionState.Connecting;
     private AfterInterval? _after;
     /// <summary>右上角釘住的位置（右邊界 x、上邊界 y，實際像素）。拖過之後改記拖到的地方，縮放時右上角不動。</summary>
@@ -32,12 +33,13 @@ public partial class CompactWindow : Window
     // 設計工具用
     public CompactWindow() => InitializeComponent();
 
-    public CompactWindow(DeviceConfig config, LocalStore store, RelayConnection connection, Roster roster) : this()
+    public CompactWindow(DeviceConfig config, LocalStore store, RelayConnection connection, Roster roster, CardNotices cards) : this()
     {
         _config = config;
         _store = store;
         _connection = connection;
         _roster = roster;
+        _cards = cards;
 
         PatientName.ItemFilter = (query, item) => item is RosterPatient p &&
             (Roster.Fold(p.Name).Contains(Roster.Fold(query), StringComparison.Ordinal) ||
@@ -48,9 +50,9 @@ public partial class CompactWindow : Window
         RosterList.SelectionChanged += (_, _) =>
         {
             // 點名單上的人，直接帶入姓名（病編送出時一起帶）。
-            if (RosterList.SelectedItem is not RosterEntry r) return;
-            _picked = r.Patient;
-            PatientName.Text = r.Patient.Name;
+            if (RosterList.SelectedItem is not RosterRow { Entry.Patient: var p }) return;
+            _picked = p;
+            PatientName.Text = p.Name;
             Message.Text = "";
         };
         RefreshRoster();
@@ -168,10 +170,30 @@ public partial class CompactWindow : Window
             .Where(e => session is not { } s || e.Session == s)
             .Where(e => q.Length == 0 || Roster.Fold(e.Patient.Name).Contains(q, StringComparison.Ordinal) || Roster.Fold(e.Patient.RecordNo).Contains(q, StringComparison.Ordinal))
             .ToList();
-        RosterList.ItemsSource = shown;
+        RosterList.ItemsSource = RosterRow.From(shown, _cards.Today());
         RosterHeader.Text = $"{(session is { } x ? x.Text() : "今天")}名單 {shown.Count}";
         RosterEmpty.Text = all.Count == 0 ? "還沒收到今天的掛號名單" : shown.Count == 0 ? "這個診次沒有人" : "";
         RosterEmpty.IsVisible = RosterEmpty.Text.Length > 0;
+    }
+
+    /// <summary>別的地方送了或收到寫卡通知：更新名單上的「已通知」。</summary>
+    public void RefreshCards() => RosterRow.Refresh(RosterList, _cards.Today());
+
+    /// <summary>名單上的「寫卡」：直接送出，櫃檯會跳「可以寫卡了」。</summary>
+    private async void OnCard(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not RosterRow row) return;
+        try
+        {
+            if (!await _cards.SendAsync(row.Entry.Patient)) return;
+            Say(row.SentText(_state), Palette.Ok);
+            RefreshCards();
+            Sent?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            ShowProblem("寫卡通知送出失敗：" + ex.Message);
+        }
     }
 
     /// <summary>快捷鍵和完整版共用同一份設定。</summary>

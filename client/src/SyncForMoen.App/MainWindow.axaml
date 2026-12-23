@@ -21,7 +21,7 @@
       </Grid>
     </DataTemplate>
   </Window.Resources>
-  <Grid ColumnDefinitions="300,*">
+  <Grid ColumnDefinitions="344,*">
     <!-- 左欄：哪一天、哪個診次、那時候的名單。右邊的紀錄一起跟著換 -->
     <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
       <DockPanel Margin="16,20,16,12">
@@ -57,13 +57,14 @@
         <TextBlock x:Name="RosterEmpty" DockPanel.Dock="Top" Classes="sub" TextWrapping="Wrap" Margin="4,8" />
         <ListBox x:Name="RosterList" Classes="rows" Background="Transparent">
           <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="core:RosterEntry">
-              <Grid ColumnDefinitions="52,*">
+            <DataTemplate x:DataType="local:RosterRow">
+              <Grid ColumnDefinitions="52,*,Auto">
                 <TextBlock Text="{Binding TimeText}" Foreground="{StaticResource Ink2}" />
                 <StackPanel Grid.Column="1">
                   <TextBlock Text="{Binding Name}" FontWeight="Bold" />
                   <TextBlock Classes="sub" Text="{Binding SubText}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
+                <Button Grid.Column="2" Classes="card" Classes.done="{Binding Notified}" Content="{Binding CardText}" ToolTip.Tip="{Binding CardTip}" Click="OnCard" />
               </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>

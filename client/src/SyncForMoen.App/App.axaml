@@ -145,6 +145,22 @@
     <Style Selector="Button.pick, RadioButton.pick">
       <Setter Property="Theme" Value="{StaticResource PickTheme}" />
     </Style>
+    <!-- 名單每一行的「寫卡」；通知過的變成綠字「已通知」 -->
+    <Style Selector="Button.card">
+      <Setter Property="Theme" Value="{StaticResource PickTheme}" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="MinWidth" Value="58" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Margin" Value="6,0,0,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{StaticResource BrandDark}" />
+    </Style>
+    <Style Selector="Button.card.done">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource Ok}" />
+    </Style>
     <Style Selector="Button.link">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
