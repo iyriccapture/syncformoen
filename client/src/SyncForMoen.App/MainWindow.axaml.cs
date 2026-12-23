@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using SyncForMoen.Core;
@@ -16,6 +17,12 @@ public partial class MainWindow : Window
 
     /// <summary>有人在主畫面切換「這台要跳通知」。</summary>
     public event Action<bool>? PopupChanged;
+    /// <summary>有人在主畫面換「這台是 櫃檯／診間」。</summary>
+    public event Action<DeviceRole>? RoleChanged;
+    /// <summary>按「診間精簡版」。</summary>
+    public event Action? CompactRequested;
+    /// <summary>快捷鍵改過了（精簡版也要跟著換）。</summary>
+    public event Action? PicksChanged;
 
     // 設計工具用
     public MainWindow() : this(null!, null!, null!, null!) { }
@@ -52,8 +59,30 @@ public partial class MainWindow : Window
         NextDate.SelectedDate = DateTime.Today.AddDays(7);
         ModeDate.IsCheckedChanged += (_, _) => ShowWhenMode();
         AfterAmount.ValueChanged += (_, _) => ShowAfterDate();
-        AfterUnitBox.SelectionChanged += (_, _) => { AfterAmount.Maximum = AfterInterval.MaxAmount(SelectedUnit); ShowAfterDate(); };
+        AfterAmountTo.ValueChanged += (_, _) => ShowAfterDate();
+        AfterUnitBox.SelectionChanged += (_, _) =>
+        {
+            AfterAmount.Maximum = AfterAmountTo.Maximum = AfterInterval.MaxAmount(SelectedUnit);
+            ShowAfterDate();
+        };
+        Duration.ValueChanged += (_, _) => MarkPicks();
+        Note.TextChanged += (_, _) => MarkPicks();
         ShowAfterDate();
+        BuildPicks();
+        EditPicks.Click += async (_, _) =>
+        {
+            if (!await new QuickPicksWindow(_store).ShowDialog<bool>(this)) return;
+            BuildPicks();
+            PicksChanged?.Invoke();
+        };
+        CopyExtPath.Click += OnCopyExtensionPath;
+        CompactMode.Click += (_, _) => CompactRequested?.Invoke();
+        FormToggle.Click += (_, _) => ShowForm(!FormBody.IsVisible);
+        RoleFront.Click += (_, _) => PickRole(DeviceRole.Front);
+        RoleRoom.Click += (_, _) => PickRole(DeviceRole.Room);
+        ApplyRole(store.Role);
+        ToolTip.SetTip(CopyExtPath, "複製這台電腦的 Cent 擴充功能資料夾：\n" + ExtensionPathText +
+            "\n在 Cent 的擴充功能頁按「載入未封裝項目」，貼上這個路徑。");
 
         // 時間線：日期＋診次。名單和紀錄都跟著它。
         TimelineDate.SelectedDate = DateTime.Today;
@@ -85,6 +114,38 @@ public partial class MainWindow : Window
     }
 
     private ClinicSession? _session;
+
+    private void PickRole(DeviceRole role)
+    {
+        var changed = role != _store.Role;
+        ApplyRole(role);
+        if (changed) RoleChanged?.Invoke(role);
+    }
+
+    /// <summary>
+    /// 依角色排畫面。櫃檯：「收到」放左邊、放大，送通知的表單預設收起。
+    /// 診間：表單打開，「送出」在前、「收到」縮小放後面。兩種都能送也能收。
+    /// </summary>
+    public void ApplyRole(DeviceRole role)
+    {
+        RoleFront.IsChecked = role == DeviceRole.Front;
+        RoleRoom.IsChecked = role == DeviceRole.Room;
+        var front = role == DeviceRole.Front;
+        HistoryGrid.ColumnDefinitions = new ColumnDefinitions(front ? "2*,12,*" : "2*,12,*");
+        Grid.SetColumn(ReceivedCard, front ? 0 : 2);
+        Grid.SetColumn(SentCard, front ? 2 : 0);
+        ShowForm(!front);
+    }
+
+    /// <summary>櫃檯模式切到時、或有人在表單上要送的時候，可以手動打開／收起表單。</summary>
+    private void ShowForm(bool open)
+    {
+        FormBody.IsVisible = open;
+        FormToggle.Content = open ? "▴ 收起" : "▾ 送出通知";
+    }
+
+    /// <summary>主畫面的「這台要跳通知」跟著角色換（App 換角色時呼叫）。</summary>
+    public void SetPopupChecked(bool on) => PopupToggle.IsChecked = on;
 
     private void ShowDeviceLabel() =>
         DeviceLabel.Text = "這台電腦：" + _config.DeviceName + (_store.PopupEnabled ? "" : "（不跳通知，收到的記在下方「收到」）");
@@ -137,7 +198,88 @@ public partial class MainWindow : Window
 
     private AfterUnit SelectedUnit => AfterUnitBox.SelectedIndex == 1 ? AfterUnit.Month : AfterUnit.Week;
 
-    private AfterInterval CurrentAfter => new((int)(AfterAmount.Value ?? 1), SelectedUnit);
+    private AfterInterval CurrentAfter => new((int)(AfterAmount.Value ?? 1), SelectedUnit,
+        AfterAmountTo.Value is { } to && (int)to > (int)(AfterAmount.Value ?? 1) ? (int)to : null);
+
+    private int? CurrentDuration => Duration.Value is { } d && d >= 1 ? (int)d : null;
+
+    /// <summary>快捷鍵在別的地方（精簡版）改過了，重排一次。</summary>
+    public void RefreshPicks() => BuildPicks();
+
+    /// <summary>依這台電腦存的設定，排出「幾週後」和「時長」的快捷按鈕。</summary>
+    private void BuildPicks()
+    {
+        AfterPicksBar.Children.Clear();
+        foreach (var a in QuickPicks.ParseAfter(_store.AfterPicks).Items)
+        {
+            var b = new Button { Content = a.ShortText, Tag = a, Classes = { "pick" } };
+            b.Click += (_, _) => UseAfter(a);
+            AfterPicksBar.Children.Add(b);
+        }
+        DurationPicksBar.Children.Clear();
+        foreach (var m in QuickPicks.ParseDurations(_store.DurationPicks).Items)
+        {
+            var b = new Button { Content = QuickPicks.DurationButton(m), Tag = m, Classes = { "pick" } };
+            b.Click += (_, _) => Duration.Value = m;
+            DurationPicksBar.Children.Add(b);
+        }
+        var clear = new Button { Content = "不指定", Classes = { "pick" } };
+        clear.Click += (_, _) => Duration.Value = null;
+        DurationPicksBar.Children.Add(clear);
+        NotePicksBar.Children.Clear();
+        foreach (var phrase in QuickPicks.ParseNotes(_store.NotePicks).Items)
+        {
+            var b = new Button { Content = phrase, Tag = phrase, Classes = { "pick" } };
+            b.Click += (_, _) => Note.Text = QuickPicks.ToggleNote(Note.Text, phrase);
+            NotePicksBar.Children.Add(b);
+        }
+        NotePicksBar.IsVisible = NotePicksBar.Children.Count > 0;
+        MarkPicks();
+    }
+
+    private void UseAfter(AfterInterval a)
+    {
+        ModeAfter.IsChecked = true;
+        AfterUnitBox.SelectedIndex = a.Unit == AfterUnit.Month ? 1 : 0;
+        AfterAmount.Maximum = AfterAmountTo.Maximum = AfterInterval.MaxAmount(a.Unit);
+        AfterAmount.Value = a.Amount;
+        AfterAmountTo.Value = a.IsRange ? a.Last : null;
+        ShowAfterDate();
+    }
+
+    /// <summary>目前選的值剛好是某個快捷鍵時，把那顆按鈕標起來。</summary>
+    private void MarkPicks()
+    {
+        var after = ModeAfter.IsChecked == true ? CurrentAfter : null;
+        foreach (var b in AfterPicksBar.Children.OfType<Button>())
+            b.Classes.Set("on", after is not null && b.Tag is AfterInterval a && a.Amount == after.Amount && a.Last == after.Last && a.Unit == after.Unit);
+        foreach (var b in NotePicksBar.Children.OfType<Button>())
+            b.Classes.Set("on", b.Tag is string phrase && QuickPicks.HasNote(Note.Text, phrase));
+        var d = CurrentDuration;
+        foreach (var b in DurationPicksBar.Children.OfType<Button>())
+            b.Classes.Set("on", b.Tag is int m ? m == d : d is null);
+    }
+
+    /// <summary>這個 Windows 帳號的擴充功能資料夾，例如 C:\Users\CASH09\AppData\Local\SyncForMoen\cent-extension\。</summary>
+    private static string ExtensionPathText => RosterHostSetup.ExtensionDir.TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+
+    private async void OnCopyExtensionPath(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (Clipboard is not { } clipboard) throw new InvalidOperationException("找不到剪貼簿");
+            await clipboard.SetTextAsync(ExtensionPathText);
+            FormMessage.Foreground = Brushes.SeaGreen;
+            FormMessage.Text = "已複製擴充功能路徑：" + ExtensionPathText;
+            CopyExtPath.Content = "已複製 ✓";
+            await Task.Delay(2000);
+            CopyExtPath.Content = "複製擴充功能路徑";
+        }
+        catch (Exception ex)
+        {
+            ShowProblem("複製失敗：" + ex.Message + "。路徑是 " + ExtensionPathText);
+        }
+    }
 
     private void ShowWhenMode()
     {
@@ -147,8 +289,15 @@ public partial class MainWindow : Window
         ShowAfterDate();
     }
 
-    private void ShowAfterDate() =>
-        AfterDate.Text = "（" + CurrentAfter.From(DateOnly.FromDateTime(DateTime.Today)).ToString("yyyy/M/d ddd", new CultureInfo("zh-TW")) + "）";
+    private void ShowAfterDate()
+    {
+        var a = CurrentAfter;
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var zh = new CultureInfo("zh-TW");
+        AfterDate.Text = "（" + a.From(today).ToString("yyyy/M/d ddd", zh) +
+            (a.IsRange ? " ～ " + a.LastDate(today).ToString("yyyy/M/d ddd", zh) : "") + "）";
+        MarkPicks();
+    }
 
     private void ShiftTimelineDay(int days) =>
         TimelineDate.SelectedDate = (TimelineDate.SelectedDate ?? DateTime.Today).AddDays(days);
@@ -157,6 +306,7 @@ public partial class MainWindow : Window
     {
         DateOnly date;
         AfterInterval? after = null;
+        DateOnly? dateTo = null;
         if (ModeDate.IsChecked == true)
         {
             if (NextDate.SelectedDate is not { } picked)
@@ -170,14 +320,16 @@ public partial class MainWindow : Window
         {
             after = CurrentAfter;
             date = after.From(DateOnly.FromDateTime(DateTime.Today));
+            dateTo = after.IsRange ? after.LastDate(DateOnly.FromDateTime(DateTime.Today)) : null;
         }
         var notice = new AppointmentNotice
         {
             PatientName = PatientName.Text?.Trim() ?? "",
             RecordNo = Blank(RecordNo.Text),
             NextDate = date,
+            NextDateTo = dateTo,
             After = after,
-            DurationMinutes = (Duration.SelectedItem as ComboBoxItem)?.Tag is string m ? int.Parse(m, CultureInfo.InvariantCulture) : null,
+            DurationMinutes = CurrentDuration,
             Note = Blank(Note.Text),
             SenderName = _config.DeviceName,
             CreatedAt = DateTimeOffset.Now,
@@ -194,7 +346,7 @@ public partial class MainWindow : Window
             await _connection.SendAsync(notice);
             PatientName.Text = RecordNo.Text = Note.Text = "";
             NextDate.SelectedDate = DateTime.Today.AddDays(7);
-            Duration.SelectedIndex = 0;
+            Duration.Value = null;
             RosterList.SelectedItem = null;
             if (TimelineDay != DateOnly.FromDateTime(DateTime.Today)) TimelineDate.SelectedDate = DateTime.Today;
             FormMessage.Foreground = Brushes.SeaGreen;

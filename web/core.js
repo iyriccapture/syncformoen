@@ -141,7 +141,10 @@ export function noticeFromBytes(bytes) {
     const a = {};
     for (const [k, v] of Object.entries(lower.after)) a[k.toLowerCase()] = v;
     n.after = { amount: Number(a.amount), unit: String(a.unit).toLowerCase() === "month" ? "month" : "week" };
+    // 電腦端 1.2.0 起可以給區段，例如 4-6 週後（amountTo = 6，nextDateTo = 最晚那天）。
+    if (Number(a.amountto) > n.after.amount) n.after.amountTo = Number(a.amountto);
   }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(lower.nextdateto ?? "") && lower.nextdateto > n.nextDate) n.nextDateTo = lower.nextdateto;
   if (!n.patientName || !n.nextDate || !n.senderName) throw new Error("missing fields");
   return n;
 }
@@ -251,7 +254,8 @@ export function afterFrom(startIso, after) {
 }
 
 export function afterText(after) {
-  return after.unit === "week" ? `${after.amount} 週後` : `${after.amount} 個月後`;
+  const span = after.amountTo > after.amount ? `${after.amount}-${after.amountTo}` : `${after.amount}`;
+  return after.unit === "week" ? `${span} 週後` : `${span} 個月後`;
 }
 
 /** 「2027/3/19（五）」；short 時省略年份。 */
@@ -262,7 +266,7 @@ export function dateText(iso, short = false) {
 }
 
 export function whenText(n, short = false) {
-  const date = dateText(n.nextDate, short);
+  const date = dateText(n.nextDate, short) + (n.nextDateTo ? "～" + dateText(n.nextDateTo, short) : "");
   return n.after ? `${afterText(n.after)}・${date}` : date;
 }
 
