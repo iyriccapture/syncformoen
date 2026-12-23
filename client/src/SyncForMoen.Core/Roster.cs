@@ -30,6 +30,15 @@ public sealed record RosterEntry(RosterPatient Patient, DateTimeOffset FirstSeen
     public ClinicSession Session => ClinicSessions.Of(SortTime);
     public string Name => Patient.Name;
 
+    /// <summary>名單左邊那一欄的時間。</summary>
+    public string TimeText => SortTime.ToString("HH:mm");
+    /// <summary>名單第二行：幾分鐘、醫師、病編；讀不到看診時間的人標「掛號」（左邊是第一次看到的時間）。</summary>
+    public string SubText => string.Join("・", new[]
+    {
+        Patient.ScheduledAt is null ? "掛號" : Patient.Minutes is { } m ? $"{m} 分" : "",
+        Patient.Doctor, Patient.RecordNo,
+    }.Where(s => s.Length > 0));
+
     public string Detail => string.Join("　", new[]
     {
         Patient.ScheduledAt is { } t ? t.ToString("HH:mm") + (Patient.Minutes is { } m ? $"（{m} 分）" : "")

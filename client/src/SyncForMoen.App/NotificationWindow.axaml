@@ -1,16 +1,18 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="SyncForMoen.App.NotificationWindow"
-        Title="連動軟體通知" Width="360" SizeToContent="Height"
+        Title="連動軟體通知" Width="380" SizeToContent="Height"
         WindowDecorations="None" Topmost="True" ShowInTaskbar="True" CanResize="False"
         ShowActivated="False" Icon="/Assets/icon.ico" Background="Transparent">
-  <Border Background="White" BorderBrush="#2563EB" BorderThickness="2" CornerRadius="12" Padding="16" Margin="4">
-    <StackPanel Spacing="6">
-      <TextBlock x:Name="Header" Foreground="#2563EB" FontWeight="SemiBold" FontSize="13" />
-      <TextBlock x:Name="Patient" FontSize="22" FontWeight="Bold" TextWrapping="Wrap" />
-      <TextBlock x:Name="When" FontSize="17" />
-      <TextBlock x:Name="Detail" Foreground="#334155" TextWrapping="Wrap" />
-      <Button x:Name="Ok" Classes="accent" Content="知道了" HorizontalAlignment="Right" Padding="20,6" Margin="0,6,0,0" />
-    </StackPanel>
+  <Border Background="{StaticResource Canvas}" BorderBrush="{StaticResource Brand}" BorderThickness="2" CornerRadius="16" Padding="12" Margin="4">
+    <DockPanel>
+      <Grid x:Name="Top" DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="6,0,0,10" IsVisible="False">
+        <TextBlock x:Name="Count" Classes="h2" VerticalAlignment="Center" />
+        <Button x:Name="AllOk" Grid.Column="1" Content="全部知道了" />
+      </Grid>
+      <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="List" Spacing="10" />
+      </ScrollViewer>
+    </DockPanel>
   </Border>
 </Window>

@@ -1,58 +1,122 @@
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
 using SyncForMoen.Core;
 
 namespace SyncForMoen.App;
 
 /// <summary>
-/// 收到通知時在螢幕右下角跳出的小視窗。會一直留著，直到有人按「知道了」，
-/// 避免同仁剛好不在位子上就錯過。多則會往上疊。
+/// 收到通知時在螢幕右下角跳出的視窗。會一直留著，直到有人按「知道了」，避免同仁剛好不在位子上就錯過。
+/// 所有通知都放在同一個視窗，最早的優先：最早的幾則完整顯示，之後進來的折疊成一行「還有 N 則」，點開才逐行列出，
+/// 整個視窗最高只到螢幕高度的七成，再多就捲動，不會超出螢幕。
 /// </summary>
 public partial class NotificationWindow : Window
 {
-    private static readonly List<NotificationWindow> Open = [];
+    /// <summary>完整顯示最早的幾則；之後進來的折疊。</summary>
+    public const int FullCards = 3;
+
+    private static NotificationWindow? _current;
+    private readonly List<AppointmentNotice> _notices = []; // 最早的在前面
+    private bool _expanded;
 
     public NotificationWindow()
     {
         InitializeComponent();
-        Ok.Click += (_, _) => Close();
-        Closed += (_, _) => { Open.Remove(this); Restack(); };
-    }
-
-    public NotificationWindow(AppointmentNotice n) : this()
-    {
-        Header.Text = $"來自 {n.SenderName}・{n.CreatedAt.ToLocalTime():HH:mm}";
-        Patient.Text = n.PatientName + (n.RecordNo is null ? "" : $"（{n.RecordNo}）");
-        When.Text = "下次預約 " + n.WhenText();
-        var detail = string.Join("　", new[] { n.DurationText is { } d ? "時長 " + d : null, n.Note }.Where(x => x is not null));
-        Detail.Text = detail;
-        Detail.IsVisible = detail.Length > 0;
+        AllOk.Click += (_, _) => Close();
+        Closed += (_, _) => { if (_current == this) _current = null; };
+        SizeChanged += (_, _) => PinBottomRight();
+        Opened += (_, _) => { FitScreen(); PinBottomRight(); };
     }
 
     public static void Present(AppointmentNotice n)
     {
-        var w = new NotificationWindow(n);
-        Open.Add(w);
-        w.Opened += (_, _) => Restack();
-        w.Show();
+        var w = _current ??= new NotificationWindow();
+        w._notices.Add(n);
+        w.Render();
+        if (!w.IsVisible) w.Show();
         PlaySound();
     }
 
-    private static void Restack()
+    /// <summary>現在畫面上有幾則還沒按「知道了」（測試、截圖用）。</summary>
+    public static int Pending => _current?._notices.Count ?? 0;
+
+    private void Dismiss(AppointmentNotice n)
     {
-        double offset = 12;
-        foreach (var w in Open.AsEnumerable().Reverse())
+        _notices.Remove(n);
+        if (_notices.Count == 0) Close();
+        else Render();
+    }
+
+    private void Render()
+    {
+        List.Children.Clear();
+        Top.IsVisible = _notices.Count > 1;
+        Count.Text = $"收到 {_notices.Count} 則通知";
+        foreach (var n in _notices.Take(FullCards)) List.Children.Add(FullCard(n));
+
+        var older = _notices.Skip(FullCards).ToList(); // 之後才進來的
+        if (older.Count > 0)
         {
-            var screen = w.Screens.Primary;
-            if (screen is null) continue;
-            var area = screen.WorkingArea;
-            var scale = screen.Scaling;
-            var width = (int)(w.Bounds.Width * scale);
-            var height = (int)(w.Bounds.Height * scale);
-            offset += height + 8 * scale;
-            w.Position = new PixelPoint(area.Right - width - (int)(12 * scale), area.Bottom - (int)offset);
+            var toggle = new Button
+            {
+                Content = _expanded ? $"▴ 收起後面的 {older.Count} 則" : $"▾ 後面還有 {older.Count} 則通知",
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+            };
+            toggle.Click += (_, _) => { _expanded = !_expanded; Render(); };
+            List.Children.Add(toggle);
+            if (_expanded)
+                foreach (var n in older) List.Children.Add(Row(n));
         }
+        FitScreen();
+    }
+
+    private Control FullCard(AppointmentNotice n)
+    {
+        var panel = new StackPanel { Spacing = 3 };
+        panel.Children.Add(new TextBlock { Text = $"{n.SenderName}・{n.CreatedAt.ToLocalTime():HH:mm}", Classes = { "sub" } });
+        panel.Children.Add(new TextBlock { Text = n.PatientName, FontSize = 24, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = n.WhenText(), FontSize = 17, FontWeight = FontWeight.Bold, Foreground = Palette.Get("BrandDark"), TextWrapping = TextWrapping.Wrap });
+        var detail = string.Join("・", new[] { n.DurationText, n.Note, n.RecordNo is { } no ? "病編 " + no : null }.Where(x => x is not null));
+        if (detail.Length > 0) panel.Children.Add(new TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap });
+        var ok = new Button { Content = "知道了", Classes = { "accent" }, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Padding = new Thickness(0, 8), Margin = new Thickness(0, 8, 0, 0) };
+        ok.Click += (_, _) => Dismiss(n);
+        panel.Children.Add(ok);
+        return new Border { Child = panel, Classes = { "card" }, Padding = new Thickness(16, 12, 16, 14) };
+    }
+
+    private Control Row(AppointmentNotice n)
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(8, 0, 0, 0) };
+        var text = new StackPanel();
+        text.Children.Add(new TextBlock { Text = n.PatientName, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(new TextBlock { Text = n.WhenText("M/d（ddd）"), Classes = { "sub" }, TextTrimming = TextTrimming.CharacterEllipsis });
+        var ok = new Button { Content = "知道了", Padding = new Thickness(10, 4), VerticalAlignment = VerticalAlignment.Center };
+        ok.Click += (_, _) => Dismiss(n);
+        Grid.SetColumn(ok, 1);
+        grid.Children.Add(text);
+        grid.Children.Add(ok);
+        return grid;
+    }
+
+    /// <summary>視窗最高只到工作區的七成，多的捲動。</summary>
+    private void FitScreen()
+    {
+        var screen = Screens.Primary;
+        if (screen is null) return;
+        Scroll.MaxHeight = Math.Max(200, screen.WorkingArea.Height / screen.Scaling * 0.7 - 60);
+    }
+
+    private void PinBottomRight()
+    {
+        var screen = Screens.Primary;
+        if (screen is null) return;
+        var area = screen.WorkingArea;
+        var scale = screen.Scaling;
+        Position = new PixelPoint(area.Right - (int)(Bounds.Width * scale) - (int)(12 * scale),
+            area.Bottom - (int)(Bounds.Height * scale) - (int)(12 * scale));
     }
 
     private static void PlaySound()

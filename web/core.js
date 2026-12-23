@@ -106,6 +106,8 @@ export function validateNotice(n) {
     const max = maxAfter(n.after.unit);
     if (!Number.isInteger(n.after.amount) || n.after.amount < 1 || n.after.amount > max)
       return `${n.after.unit === "week" ? "週" : "月"}數要在 1 到 ${max} 之間`;
+    if (n.after.amountTo != null && (!Number.isInteger(n.after.amountTo) || n.after.amountTo <= n.after.amount || n.after.amountTo > max))
+      return "區段後面的數字要比前面大，例如 4 到 6 週";
   }
   if (n.durationMinutes != null && (n.durationMinutes < 1 || n.durationMinutes > MAX_DURATION)) return "時長要在 1 分鐘到 8 小時之間";
   if (n.note && n.note.length > MAX_NOTE) return `內容最多 ${MAX_NOTE} 字`;
@@ -115,7 +117,7 @@ export function validateNotice(n) {
 /** 去掉空的欄位，和電腦端一樣（空值不寫進 JSON）。 */
 export function noticeToBytes(n) {
   const o = {};
-  for (const k of ["patientName", "recordNo", "nextDate", "after", "durationMinutes", "note", "senderName", "createdAt"]) {
+  for (const k of ["patientName", "recordNo", "nextDate", "nextDateTo", "after", "durationMinutes", "note", "senderName", "createdAt"]) {
     if (n[k] !== undefined && n[k] !== null && n[k] !== "") o[k] = n[k];
   }
   return enc.encode(JSON.stringify(o));
@@ -141,7 +143,10 @@ export function noticeFromBytes(bytes) {
     const a = {};
     for (const [k, v] of Object.entries(lower.after)) a[k.toLowerCase()] = v;
     n.after = { amount: Number(a.amount), unit: String(a.unit).toLowerCase() === "month" ? "month" : "week" };
+    // 電腦端 1.2.0 起可以給區段，例如 4-6 週後（amountTo = 6，nextDateTo = 最晚那天）。
+    if (Number(a.amountto) > n.after.amount) n.after.amountTo = Number(a.amountto);
   }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(lower.nextdateto ?? "") && lower.nextdateto > n.nextDate) n.nextDateTo = lower.nextdateto;
   if (!n.patientName || !n.nextDate || !n.senderName) throw new Error("missing fields");
   return n;
 }
@@ -250,8 +255,38 @@ export function afterFrom(startIso, after) {
   return after.unit === "week" ? addDays(startIso, 7 * after.amount) : addMonths(startIso, after.amount);
 }
 
+/** 區段最晚的那天；不是區段回 null。 */
+export function afterLast(startIso, after) {
+  return after.amountTo > after.amount ? afterFrom(startIso, { ...after, amount: after.amountTo }) : null;
+}
+
+/** 表單上的快捷鍵（和電腦端 QuickPicks.cs 的預設一樣）。 */
+export const AFTER_PICKS = [
+  { amount: 1, amountTo: 4, unit: "week" },
+  { amount: 4, amountTo: 6, unit: "week" },
+  { amount: 3, unit: "month" },
+  { amount: 6, unit: "month" },
+];
+export const DURATION_PICKS = [15, 30, 60];
+export const NOTE_PICKS = ["洗牙", "拆線", "看報告", "補牙", "根管治療", "回診"];
+
+const noteParts = (text) => text.split("、").map((s) => s.trim()).filter(Boolean);
+
+export function hasNote(text, phrase) {
+  return noteParts(text).includes(phrase);
+}
+
+/** 按內容快捷詞：還沒有就加在後面（用「、」隔開），已經有就拿掉。 */
+export function toggleNote(text, phrase) {
+  const parts = noteParts(text);
+  if (parts.includes(phrase)) return parts.filter((p) => p !== phrase).join("、");
+  const t = text.trim();
+  return t ? `${t}、${phrase}` : phrase;
+}
+
 export function afterText(after) {
-  return after.unit === "week" ? `${after.amount} 週後` : `${after.amount} 個月後`;
+  const span = after.amountTo > after.amount ? `${after.amount}-${after.amountTo}` : `${after.amount}`;
+  return after.unit === "week" ? `${span} 週後` : `${span} 個月後`;
 }
 
 /** 「2027/3/19（五）」；short 時省略年份。 */
@@ -262,7 +297,7 @@ export function dateText(iso, short = false) {
 }
 
 export function whenText(n, short = false) {
-  const date = dateText(n.nextDate, short);
+  const date = dateText(n.nextDate, short) + (n.nextDateTo ? "～" + dateText(n.nextDateTo, short) : "");
   return n.after ? `${afterText(n.after)}・${date}` : date;
 }
 

@@ -1,0 +1,98 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="clr-namespace:SyncForMoen.Core;assembly=SyncForMoen.Core"
+        x:Class="SyncForMoen.App.CompactWindow"
+        Title="連動軟體（精簡）" SizeToContent="WidthAndHeight" CanResize="False"
+        WindowDecorations="None" Topmost="True" ShowInTaskbar="True"
+        Icon="/Assets/icon.ico" Background="Transparent">
+  <Window.Styles>
+    <Style Selector="Button.pick">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="MinWidth" Value="48" />
+    </Style>
+    <Style Selector="Button.bar">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="{StaticResource BrandDark}" />
+    </Style>
+  </Window.Styles>
+  <Border Background="White" BorderBrush="{StaticResource Brand}" BorderThickness="1.5" CornerRadius="12" Margin="2" ClipToBounds="True">
+    <StackPanel>
+      <!-- 一條：可以拖；打開／收起只用按鈕 -->
+      <Border Background="{StaticResource BrandSoft}" CornerRadius="10.5,10.5,0,0">
+      <Grid x:Name="Bar" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" Background="Transparent" Height="38">
+        <Ellipse x:Name="StateDot" Width="9" Height="9" Fill="#94A3B8" Margin="14,0,8,0" VerticalAlignment="Center" />
+        <TextBlock x:Name="BarTitle" Grid.Column="1" Text="連動軟體" FontWeight="Bold" FontSize="14" VerticalAlignment="Center" Margin="0,0,10,0" />
+        <Button x:Name="EditPicks" Grid.Column="2" Classes="bar" Content="快捷鍵設定" IsVisible="False" ToolTip.Tip="改「幾週後」、「時長」和「內容」的快捷按鈕" />
+        <Button x:Name="Toggle" Grid.Column="3" Classes="bar" Content="▾ 打開" />
+        <Button x:Name="HideButton" Grid.Column="4" Classes="bar" Content="✕" Foreground="{StaticResource Ink2}" ToolTip.Tip="收起來（程式繼續在背景收通知）" />
+        <Button x:Name="Full" Grid.Column="5" Classes="bar" Content="放大" FontWeight="Bold" Margin="0,0,4,0" IsVisible="False" ToolTip.Tip="換回完整版（主畫面）" />
+      </Grid>
+      </Border>
+      <!-- 精簡版：左邊名單、右邊表單 -->
+      <Grid x:Name="Panel" ColumnDefinitions="236,Auto" IsVisible="False">
+        <DockPanel Height="456" VerticalAlignment="Top" Margin="12,14,0,0">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="4,0,0,8">
+            <TextBlock x:Name="RosterHeader" Classes="h2" Text="名單" FontSize="15" VerticalAlignment="Center" />
+            <ComboBox x:Name="SessionFilter" Grid.Column="1" SelectedIndex="0" MinWidth="82">
+              <ComboBoxItem Content="全部" />
+              <ComboBoxItem Content="早診" />
+              <ComboBoxItem Content="午診" />
+              <ComboBoxItem Content="晚診" />
+            </ComboBox>
+          </Grid>
+          <TextBox x:Name="RosterSearch" DockPanel.Dock="Top" PlaceholderText="姓名或病編" Margin="0,0,0,6" />
+          <TextBlock x:Name="RosterEmpty" DockPanel.Dock="Top" Classes="sub" TextWrapping="Wrap" Margin="4,4" />
+          <ListBox x:Name="RosterList" Classes="rows" Background="Transparent">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="core:RosterEntry">
+                <Grid ColumnDefinitions="48,*">
+                  <TextBlock Text="{Binding TimeText}" Foreground="{StaticResource Ink2}" FontSize="14" />
+                  <StackPanel Grid.Column="1">
+                    <TextBlock Text="{Binding Name}" FontWeight="Bold" />
+                    <TextBlock Classes="sub" FontSize="12" Text="{Binding SubText}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+        <StackPanel Grid.Column="1" Width="348" Margin="16,14,16,14" Spacing="8">
+          <AutoCompleteBox x:Name="PatientName" MaxLength="50" MinimumPrefixLength="1" FilterMode="Custom" MaxDropDownHeight="260"
+                           PlaceholderText="病人姓名或病編">
+            <AutoCompleteBox.ItemTemplate>
+              <DataTemplate x:DataType="core:RosterPatient">
+                <StackPanel Margin="0,2">
+                  <TextBlock Text="{Binding Name}" FontWeight="Bold" />
+                  <TextBlock Classes="sub" FontSize="12" Text="{Binding Detail}" />
+                </StackPanel>
+              </DataTemplate>
+            </AutoCompleteBox.ItemTemplate>
+          </AutoCompleteBox>
+          <TextBlock Classes="sub" Text="下次預約" Margin="0,4,0,0" />
+          <WrapPanel x:Name="AfterPicks" ItemSpacing="6" LineSpacing="6" />
+          <CalendarDatePicker x:Name="NextDate" HorizontalAlignment="Stretch" PlaceholderText="或選日期"
+                              SelectedDateFormat="Custom" CustomDateFormatString="yyyy/M/d（ddd）" />
+          <TextBlock Classes="sub" Text="時長" Margin="0,4,0,0" />
+          <WrapPanel ItemSpacing="6" LineSpacing="6">
+            <WrapPanel x:Name="DurationPicks" ItemSpacing="6" LineSpacing="6" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <NumericUpDown x:Name="Duration" Minimum="1" Maximum="480" Increment="5" FormatString="0" Width="78" ShowButtonSpinner="False"
+                             PlaceholderText="自己填" ToolTip.Tip="直接打分鐘數，或按旁邊的快捷鍵；空白就是不指定" />
+              <TextBlock Classes="sub" Text="分鐘" VerticalAlignment="Center" />
+            </StackPanel>
+          </WrapPanel>
+          <TextBlock Classes="sub" Text="內容" Margin="0,4,0,0" />
+          <WrapPanel x:Name="NotePicks" ItemSpacing="6" LineSpacing="6" />
+          <TextBox x:Name="Note" PlaceholderText="其他交代（選填）" MaxLength="500" />
+          <TextBlock x:Name="Message" TextWrapping="Wrap" FontSize="13" MinHeight="18" />
+          <Button x:Name="Send" Classes="accent" Content="送出通知" FontSize="16" Padding="0,9" IsDefault="True"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+  </Border>
+</Window>

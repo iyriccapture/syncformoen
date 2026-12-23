@@ -2,9 +2,9 @@
 // 依日期和診次看送出／收到紀錄，旁邊是診所電腦即時分享過來的今天掛號名單（只放記憶體）。
 
 import {
-  SESSION_TEXT, addDays, afterFrom, dateText, durationText, fold, hhmm, localIsoTimestamp, lookupId,
+  AFTER_PICKS, DURATION_PICKS, NOTE_PICKS, SESSION_TEXT, addDays, afterFrom, afterLast, dateText, durationText, fold, hasNote, hhmm, localIsoTimestamp, lookupId,
   maxAfter, mergeRosters, normalizeCode, parseIsoDate, patientMinutes, sessionOf, sessionOfMinutes,
-  todayIso, unwrapClinicKey, whenText,
+  todayIso, toggleNote, unwrapClinicKey, whenText,
 } from "./core.js";
 import { RelayConnection } from "./connection.js";
 import { Store } from "./store.js";
@@ -19,7 +19,7 @@ let state = "offline";
 let timelineDay = todayIso();
 let followToday = true;
 let session = "all";
-let whenMode = "date";
+let when = "date"; // "date"＝選日期、"custom"＝自己填幾週後，或 AFTER_PICKS 裡的一個快捷鍵
 const rosters = new Map(); // 裝置 id → 那台電腦最新的名單
 let viewMode = "full"; // full／compact：只在按右上角「縮小／放大」時切換，每台平板記住上次的畫面
 
@@ -106,8 +106,8 @@ function normalizeUrl(url) {
 
 async function startApp() {
   $("app").hidden = false;
-  $("deviceLabel").textContent = "這台平板：" + config.deviceName;
   $("popupToggle").checked = await store.popupEnabled();
+  showDeviceLabel();
   $("wakeToggle").checked = (await store.get("keepAwake")) === true;
 
   viewMode = (await store.get("viewMode")) === "compact" ? "compact" : "full";
@@ -152,6 +152,10 @@ async function startApp() {
   }, 60_000);
 }
 
+function showDeviceLabel() {
+  $("deviceLabel").textContent = config.deviceName + ($("popupToggle").checked ? "" : "（不跳通知）");
+}
+
 async function renderState() {
   const dot = $("stateDot");
   dot.className = "dot " + state;
@@ -163,6 +167,7 @@ async function renderState() {
 function wireTopbar() {
   $("popupToggle").onchange = async (e) => {
     await store.set("popupEnabled", e.target.checked);
+    showDeviceLabel();
     if (e.target.checked) unlockAudio();
   };
   const menu = $("menu");
@@ -172,7 +177,9 @@ function wireTopbar() {
     $("menuButton").setAttribute("aria-expanded", String(!menu.hidden));
   };
   document.addEventListener("click", (e) => {
-    if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true;
+    if (menu.hidden || menu.contains(e.target)) return;
+    menu.hidden = true;
+    $("menuButton").setAttribute("aria-expanded", "false");
   });
   $("wakeToggle").onchange = async (e) => {
     await store.set("keepAwake", e.target.checked);
@@ -242,13 +249,13 @@ async function refresh() {
   const sent = rows.filter((r) => r.outgoing);
   const received = rows.filter((r) => !r.outgoing);
   const label = session === "all" ? "" : SESSION_TEXT[session];
-  $("sentHeader").textContent = `${label}送出（${sent.length}）`;
-  $("receivedHeader").textContent = `${label}收到（${received.length}）`;
+  $("sentHeader").textContent = `${label}送出 ${sent.length}`;
+  $("receivedHeader").textContent = `${label}收到 ${received.length}`;
   renderList($("sentList"), sent);
   renderList($("receivedList"), received);
   $("sentEmpty").hidden = sent.length > 0;
   $("receivedEmpty").hidden = received.length > 0;
-  $("nextDay").disabled = timelineDay >= todayIso();
+  $("nextDay").disabled = $("todayButton").hidden = timelineDay >= todayIso(); // 已經是今天就不用「今天」按鈕
   renderRoster();
   renderCompactRecent();
 }
@@ -258,13 +265,6 @@ async function refresh() {
 function applyViewMode() {
   const compact = viewMode === "compact";
   document.body.classList.toggle("compact", compact);
-  // 精簡版沒有欄位名稱，選單第一項直接寫「時長」、內容欄寫「內容」
-  $("duration").options[0].textContent = compact ? "時長" : "不指定";
-  const [dateBtn, afterBtn] = $("whenMode").querySelectorAll("button");
-  dateBtn.textContent = compact ? "日期" : "指定日期";
-  afterBtn.textContent = compact ? "幾週後" : "幾週／幾個月後";
-  $("note").placeholder = compact ? "內容（選填）" : "例如：洗牙、拆線、看報告";
-  $("patientName").placeholder = compact ? "病人姓名（打字找名單）" : "打字搜尋今天的掛號名單（姓名或病編）";
   $("modeButton").textContent = compact ? "放大" : "縮小";
 }
 
@@ -277,7 +277,7 @@ async function renderCompactRecent() {
     ...rows.map((r) => {
       const n = r.notice;
       const li = el("li");
-      li.append(el("b", null, "最近 "), `${n.patientName}　下次 ${whenText(n, true)}　${n.senderName} ${hhmm(r.at)}`);
+      li.append(el("b", null, "最近 "), `${n.patientName}　${whenText(n, true)}　${n.senderName} ${hhmm(r.at)}`);
       li.title = [durationText(n.durationMinutes), n.note].filter(Boolean).join("　");
       return li;
     }),
@@ -291,12 +291,13 @@ function renderList(ul, rows) {
       const n = r.notice;
       const li = document.createElement("li");
       const body = el("div", "body");
-      body.append(el("div", "title", `${n.patientName}　下次 ${whenText(n, true)}`));
-      const detail = [durationText(n.durationMinutes), n.note, n.recordNo ? "病編 " + n.recordNo : null,
-        (r.outgoing ? "" : `來自 ${n.senderName} `) + hhmm(r.at)].filter(Boolean).join("　");
-      body.append(el("div", "detail", detail));
-      li.append(body);
-      if (r.outgoing) li.append(el("div", "status " + (r.confirmed ? "ok" : "wait"), r.confirmed ? "已送出" : "等待送出"));
+      const title = el("div", "title", n.patientName);
+      body.append(title, el("div", null, whenText(n, true)));
+      const detail = [r.outgoing ? null : `來自 ${n.senderName}`, durationText(n.durationMinutes), n.note,
+        n.recordNo ? "病編 " + n.recordNo : null].filter(Boolean).join("・");
+      if (detail) body.append(el("div", "sub", detail));
+      li.append(el("div", "time", hhmm(r.at)), body);
+      if (r.outgoing) title.append(el("span", "status " + (r.confirmed ? "ok" : "wait"), r.confirmed ? "已送出" : "等待送出"));
       return li;
     }),
   );
@@ -315,9 +316,9 @@ function todaysPatients() {
   return mergeRosters(rosters.values(), todayIso());
 }
 
-function patientSub(p, withTime = true) {
-  const time = p.time ? p.time + (p.minutes ? `（${p.minutes} 分）` : "") : hhmm(p.firstSeen) + " 掛號";
-  return [withTime ? time : null, p.doctor, p.recordNo].filter(Boolean).join("　");
+/** 名單第二行；讀不到看診時間的人標「掛號」（左邊是第一次看到的時間）。 */
+function patientSub(p) {
+  return [p.time ? (p.minutes ? `${p.minutes} 分` : null) : "掛號", p.doctor, p.recordNo].filter(Boolean).join("・");
 }
 
 function wireRoster() {
@@ -340,7 +341,7 @@ function wireRoster() {
     box.replaceChildren(
       ...items.map((p, i) => {
         const li = el("li", i === active ? "active" : "");
-        li.append(el("div", "name", p.name), el("div", "sub", [p.recordNo, p.birthday.replace(/-/g, "/"), p.doctor].filter(Boolean).join("　")));
+        li.append(el("div", "title", p.name), el("div", "sub", [p.recordNo, p.birthday.replace(/-/g, "/"), p.doctor].filter(Boolean).join("・")));
         li.onpointerdown = (ev) => {
           ev.preventDefault();
           pick(p);
@@ -402,7 +403,7 @@ function renderRoster() {
     (!sel.value || p.doctor === sel.value) &&
     (!q || fold(p.name).includes(q) || fold(p.recordNo).includes(q)));
 
-  $("rosterHeader").textContent = `${isToday ? (session === "all" ? "今天" : SESSION_TEXT[session]) : ""}名單（${shown.length}）`;
+  $("rosterHeader").textContent = `${isToday ? (session === "all" ? "今天" : SESSION_TEXT[session]) : ""}名單 ${shown.length}`;
   const sources = [...rosters.values()].filter((r) => r.date === todayIso());
   const latest = Math.max(0, ...sources.map((r) => r.updatedAt));
   $("rosterUpdated").textContent = isToday && sources.length ? `${hhmm(latest)} 更新` : "";
@@ -416,7 +417,9 @@ function renderRoster() {
   $("rosterList").replaceChildren(
     ...shown.map((p) => {
       const li = el("li");
-      li.append(el("div", "name", p.name), el("div", "sub", patientSub(p)));
+      const body = el("div", "body");
+      body.append(el("div", "title", p.name), el("div", "sub", patientSub(p)));
+      li.append(el("div", "time", p.time || hhmm(p.firstSeen)), body);
       li.onclick = () => pick(p);
       return li;
     }),
@@ -427,28 +430,44 @@ function renderRoster() {
 
 function wireForm() {
   $("nextDate").min = todayIso();
-  for (const b of $("whenMode").querySelectorAll("button")) {
-    b.onclick = () => {
-      whenMode = b.dataset.mode;
-      for (const x of $("whenMode").querySelectorAll("button")) x.classList.toggle("on", x === b);
-      $("nextDate").hidden = whenMode !== "date";
-      $("afterPanel").hidden = whenMode !== "after";
-      updateAfterDate();
-    };
-  }
-  const amount = $("afterAmount");
-  const clamp = () => {
-    const max = maxAfter($("afterUnit").value);
-    amount.max = String(max);
-    const v = Math.round(Number(amount.value));
-    amount.value = String(Number.isFinite(v) ? Math.min(max, Math.max(1, v)) : 1);
-    updateAfterDate();
+  const pickButton = (text, onclick) => {
+    const b = el("button", null, text);
+    b.type = "button";
+    b.onclick = onclick;
+    return b;
   };
-  $("afterMinus").onclick = () => { amount.value = String(Number(amount.value) - 1); clamp(); };
-  $("afterPlus").onclick = () => { amount.value = String(Number(amount.value) + 1); clamp(); };
-  amount.onchange = clamp;
-  amount.oninput = updateAfterDate;
-  $("afterUnit").onchange = clamp;
+
+  // 下次預約：快捷鍵、選日期、自己填，同一排選一個
+  const options = [
+    ...AFTER_PICKS.map((a) => [`${a.amountTo ? `${a.amount}-${a.amountTo}` : a.amount}${a.unit === "week" ? "週" : "個月"}`, a]),
+    ["選日期", "date"],
+    ["自己填", "custom"],
+  ];
+  $("whenPicks").append(...options.map(([text, value]) => {
+    const b = pickButton(text, () => setWhen(value));
+    b.pick = value;
+    return b;
+  }));
+  $("afterAmount").oninput = $("afterAmountTo").oninput = $("afterUnit").onchange = updateAfterDate;
+  setWhen("date");
+
+  $("durationPicks").prepend(...DURATION_PICKS.map((m) => {
+    const b = pickButton(m === 60 ? "1小時" : `${m}分`, () => {
+      $("duration").value = Number($("duration").value) === m ? "" : m;
+      markPicks();
+    });
+    b.pick = m;
+    return b;
+  }));
+  $("notePicks").append(...NOTE_PICKS.map((phrase) => {
+    const b = pickButton(phrase, () => {
+      $("note").value = toggleNote($("note").value, phrase);
+      markPicks();
+    });
+    b.pick = phrase;
+    return b;
+  }));
+  $("duration").oninput = $("note").oninput = markPicks;
 
   $("noticeForm").onsubmit = async (e) => {
     e.preventDefault();
@@ -456,11 +475,13 @@ function wireForm() {
     const today = todayIso();
     let nextDate;
     let after = null;
-    if (whenMode === "date") {
+    if (when === "date") {
       nextDate = $("nextDate").value;
       if (!nextDate) return setMessage(msg, "請選下次預約日期", "error");
+      if (nextDate < today) return setMessage(msg, "下次預約日期已經過了，請重選", "error");
     } else {
-      after = { amount: Math.round(Number($("afterAmount").value)), unit: $("afterUnit").value };
+      after = currentAfter();
+      if (!after) return setMessage(msg, "請填幾週或幾個月後，例如 4 到 6 週", "error");
       nextDate = afterFrom(today, after);
     }
     const duration = $("duration").value;
@@ -468,6 +489,7 @@ function wireForm() {
       patientName: $("patientName").value.trim(),
       recordNo: blank($("recordNo").value),
       nextDate,
+      nextDateTo: after && afterLast(today, after),
       after,
       durationMinutes: duration ? Number(duration) : null,
       note: blank($("note").value),
@@ -477,7 +499,8 @@ function wireForm() {
     $("sendButton").disabled = true;
     try {
       await conn.send(notice);
-      $("patientName").value = $("recordNo").value = $("note").value = "";
+      $("patientName").value = $("recordNo").value = $("note").value = $("duration").value = "";
+      markPicks();
       setMessage(msg, state === "connected" ? `已送出：${notice.patientName}` : "目前離線，已存起來，連上後會自動送出", state === "connected" ? "ok" : "error");
       if (!followToday) setDay(todayIso());
     } catch (err) {
@@ -489,10 +512,46 @@ function wireForm() {
   };
 }
 
-function updateAfterDate() {
-  const amount = Math.round(Number($("afterAmount").value));
+function setWhen(value) {
+  when = value;
+  $("nextDate").hidden = when !== "date";
+  $("afterPanel").hidden = when !== "custom";
+  $("afterDate").hidden = when === "date";
+  updateAfterDate();
+  markPicks();
+}
+
+/** 目前選的「幾週／幾個月後」；選日期、或自己填的數字不對時回 null。 */
+function currentAfter() {
+  if (when === "date") return null;
+  if (when !== "custom") return when;
   const unit = $("afterUnit").value;
-  $("afterDate").textContent = amount >= 1 && amount <= maxAfter(unit) ? `（${dateText(afterFrom(todayIso(), { amount, unit }))}）` : "";
+  const max = maxAfter(unit);
+  const amount = Number($("afterAmount").value);
+  const to = $("afterAmountTo").value === "" ? null : Number($("afterAmountTo").value);
+  const ok = (n) => Number.isInteger(n) && n >= 1 && n <= max;
+  if (!ok(amount) || (to !== null && (!ok(to) || to < amount))) return null;
+  return to !== null && to > amount ? { amount, amountTo: to, unit } : { amount, unit };
+}
+
+function updateAfterDate() {
+  const after = currentAfter();
+  const today = todayIso();
+  const last = after && afterLast(today, after);
+  $("afterDate").textContent = after ? dateText(afterFrom(today, after)) + (last ? " ～ " + dateText(last) : "") : "";
+}
+
+/** 選到的快捷鍵標起來。 */
+function markPicks() {
+  const mark = (id, on) => {
+    for (const b of $(id).querySelectorAll("button")) {
+      b.classList.toggle("on", on(b.pick));
+      b.setAttribute("aria-pressed", String(on(b.pick)));
+    }
+  };
+  mark("whenPicks", (v) => v === when);
+  mark("durationPicks", (m) => Number($("duration").value) === m);
+  mark("notePicks", (p) => hasNote($("note").value, p));
 }
 
 function blank(s) {
@@ -515,6 +574,7 @@ async function onNotice({ id, notice, at }) {
   if (!(await store.popupEnabled())) return;
   popupQueue.push({ notice, at });
   if (popupQueue.length === 1) showPopup();
+  else showPopupMore(); // 已經有一則跳出來了，只更新「後面還有幾則」
   chime();
   if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
   if (document.visibilityState !== "visible" && "Notification" in window && Notification.permission === "granted") {
@@ -525,6 +585,10 @@ async function onNotice({ id, notice, at }) {
   }
 }
 
+function showPopupMore() {
+  $("popupMore").textContent = popupQueue.length > 1 ? `後面還有 ${popupQueue.length - 1} 則` : "";
+}
+
 function showPopup() {
   const item = popupQueue[0];
   if (!item) {
@@ -532,11 +596,11 @@ function showPopup() {
     return;
   }
   const n = item.notice;
-  $("popupHeader").textContent = `來自 ${n.senderName}・${hhmm(Date.parse(n.createdAt) || item.at)}`;
-  $("popupPatient").textContent = n.patientName + (n.recordNo ? `（${n.recordNo}）` : "");
-  $("popupWhen").textContent = "下次預約 " + whenText(n);
-  $("popupDetail").textContent = [n.durationMinutes ? "時長 " + durationText(n.durationMinutes) : null, n.note].filter(Boolean).join("　");
-  $("popupMore").textContent = popupQueue.length > 1 ? `還有 ${popupQueue.length - 1} 則` : "";
+  $("popupHeader").textContent = `${n.senderName}・${hhmm(Date.parse(n.createdAt) || item.at)}`;
+  $("popupPatient").textContent = n.patientName;
+  $("popupWhen").textContent = whenText(n);
+  $("popupDetail").textContent = [durationText(n.durationMinutes), n.note, n.recordNo ? "病編 " + n.recordNo : null].filter(Boolean).join("・");
+  showPopupMore();
   $("popup").hidden = false;
   $("popupOk").onclick = () => {
     popupQueue.shift();

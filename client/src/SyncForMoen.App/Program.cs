@@ -13,8 +13,14 @@ internal static class Program
             return RunRosterHost(args[0]);
 
         // 同一個 Windows 帳號只開一份，避免兩份程式搶同一個待送匣。
+        // 已經在背景執行（按 X 只是收起來）時，再點一次捷徑要把那份的視窗叫出來，不能默默結束。
         using var single = new Mutex(true, @"Local\SyncForMoen", out var first);
-        if (!first) return 0;
+        if (!first)
+        {
+            SingleInstance.SignalRunningCopy();
+            return 0;
+        }
+        SingleInstance.Listen();
         // 日期、星期一律用台灣格式，不受電腦語系設定影響。
         System.Globalization.CultureInfo.DefaultThreadCurrentCulture = new System.Globalization.CultureInfo("zh-TW");
         System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = new System.Globalization.CultureInfo("zh-TW");
