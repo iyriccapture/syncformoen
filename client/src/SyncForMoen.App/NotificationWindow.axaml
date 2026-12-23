@@ -4,11 +4,11 @@
         Title="連動軟體通知" Width="380" SizeToContent="Height"
         WindowDecorations="None" Topmost="True" ShowInTaskbar="True" CanResize="False"
         ShowActivated="False" Icon="/Assets/icon.ico" Background="Transparent">
-  <Border Background="White" BorderBrush="#2563EB" BorderThickness="2" CornerRadius="12" Padding="14" Margin="4">
+  <Border Background="{StaticResource Canvas}" BorderBrush="{StaticResource Brand}" BorderThickness="2" CornerRadius="16" Padding="12" Margin="4">
     <DockPanel>
-      <Grid x:Name="Top" DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8" IsVisible="False">
-        <TextBlock x:Name="Count" Foreground="#2563EB" FontWeight="SemiBold" VerticalAlignment="Center" />
-        <Button x:Name="AllOk" Grid.Column="1" Content="全部知道了" Padding="12,4" />
+      <Grid x:Name="Top" DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="6,0,0,10" IsVisible="False">
+        <TextBlock x:Name="Count" Classes="h2" VerticalAlignment="Center" />
+        <Button x:Name="AllOk" Grid.Column="1" Content="全部知道了" />
       </Grid>
       <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel x:Name="List" Spacing="10" />

@@ -1,7 +1,7 @@
 // 讓網頁版可以「加入主畫面」、沒網路時也打得開，並在切到別的 App 時顯示系統通知。
 // 畫面檔案一律先抓網路上最新的，抓不到才用存起來的版本，所以更新後重新整理就是新版。
 
-const CACHE = "syncformoen-web-v1";
+const CACHE = "syncformoen-web-v2";
 const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/core.js", "/store.js", "/connection.js", "/manifest.webmanifest", "/icon-192.png"];
 
 self.addEventListener("install", (e) => {

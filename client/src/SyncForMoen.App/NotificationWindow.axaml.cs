@@ -75,24 +75,24 @@ public partial class NotificationWindow : Window
 
     private Control FullCard(AppointmentNotice n)
     {
-        var panel = new StackPanel { Spacing = 4 };
-        panel.Children.Add(new TextBlock { Text = $"來自 {n.SenderName}・{n.CreatedAt.ToLocalTime():HH:mm}", Foreground = Brush("#2563EB"), FontWeight = FontWeight.SemiBold, FontSize = 13 });
-        panel.Children.Add(new TextBlock { Text = n.PatientName + (n.RecordNo is null ? "" : $"（{n.RecordNo}）"), FontSize = 22, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(new TextBlock { Text = "下次預約 " + n.WhenText(), FontSize = 17, TextWrapping = TextWrapping.Wrap });
-        var detail = string.Join("　", new[] { n.DurationText is { } d ? "時長 " + d : null, n.Note }.Where(x => x is not null));
-        if (detail.Length > 0) panel.Children.Add(new TextBlock { Text = detail, Foreground = Brush("#334155"), TextWrapping = TextWrapping.Wrap });
-        var ok = new Button { Content = "知道了", Classes = { "accent" }, HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(20, 6), Margin = new Thickness(0, 4, 0, 0) };
+        var panel = new StackPanel { Spacing = 3 };
+        panel.Children.Add(new TextBlock { Text = $"{n.SenderName}・{n.CreatedAt.ToLocalTime():HH:mm}", Classes = { "sub" } });
+        panel.Children.Add(new TextBlock { Text = n.PatientName, FontSize = 24, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = n.WhenText(), FontSize = 17, FontWeight = FontWeight.Bold, Foreground = Palette.Get("BrandDark"), TextWrapping = TextWrapping.Wrap });
+        var detail = string.Join("・", new[] { n.DurationText, n.Note, n.RecordNo is { } no ? "病編 " + no : null }.Where(x => x is not null));
+        if (detail.Length > 0) panel.Children.Add(new TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap });
+        var ok = new Button { Content = "知道了", Classes = { "accent" }, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Padding = new Thickness(0, 8), Margin = new Thickness(0, 8, 0, 0) };
         ok.Click += (_, _) => Dismiss(n);
         panel.Children.Add(ok);
-        return new Border { Child = panel, Background = Brush("#F8FAFC"), CornerRadius = new CornerRadius(8), Padding = new Thickness(10) };
+        return new Border { Child = panel, Classes = { "card" }, Padding = new Thickness(16, 12, 16, 14) };
     }
 
     private Control Row(AppointmentNotice n)
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(8, 0, 0, 0) };
         var text = new StackPanel();
         text.Children.Add(new TextBlock { Text = n.PatientName, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        text.Children.Add(new TextBlock { Text = $"下次 {n.WhenText("M/d（ddd）")}・{n.CreatedAt.ToLocalTime():HH:mm} {n.SenderName}", Foreground = Brush("#475569"), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(new TextBlock { Text = n.WhenText("M/d（ddd）"), Classes = { "sub" }, TextTrimming = TextTrimming.CharacterEllipsis });
         var ok = new Button { Content = "知道了", Padding = new Thickness(10, 4), VerticalAlignment = VerticalAlignment.Center };
         ok.Click += (_, _) => Dismiss(n);
         Grid.SetColumn(ok, 1);
@@ -118,8 +118,6 @@ public partial class NotificationWindow : Window
         Position = new PixelPoint(area.Right - (int)(Bounds.Width * scale) - (int)(12 * scale),
             area.Bottom - (int)(Bounds.Height * scale) - (int)(12 * scale));
     }
-
-    private static IBrush Brush(string hex) => new SolidColorBrush(Color.Parse(hex));
 
     private static void PlaySound()
     {
