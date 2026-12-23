@@ -4,205 +4,195 @@
         xmlns:core="clr-namespace:SyncForMoen.Core;assembly=SyncForMoen.Core"
         x:Class="SyncForMoen.App.MainWindow"
         Title="連動軟體" Width="1180" Height="800" MinWidth="960" MinHeight="620"
-        WindowStartupLocation="CenterScreen" Icon="/Assets/icon.ico" Background="#F8FAFC">
+        WindowStartupLocation="CenterScreen" Icon="/Assets/icon.ico" Background="{StaticResource Canvas}">
   <Window.Resources>
+    <!-- 紀錄一行：時間｜姓名、下次預約、其他｜狀態 -->
     <DataTemplate x:Key="HistoryRowTemplate" x:DataType="local:HistoryRow">
-      <Grid ColumnDefinitions="*,Auto" Margin="0,2">
-        <StackPanel>
-          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
-          <TextBlock Text="{Binding Detail}" Foreground="#475569" FontSize="13" TextWrapping="Wrap" />
+      <Grid ColumnDefinitions="52,*">
+        <TextBlock Classes="sub" Text="{Binding Time}" Margin="0,2,0,0" />
+        <StackPanel Grid.Column="1" Spacing="1">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding Name}" FontWeight="Bold" TextWrapping="Wrap" />
+            <TextBlock Grid.Column="1" Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontSize="13" Margin="8,2,0,0" />
+          </Grid>
+          <TextBlock Text="{Binding When}" TextWrapping="Wrap" />
+          <TextBlock Classes="sub" Text="{Binding Detail}" TextWrapping="Wrap" IsVisible="{Binding HasDetail}" />
         </StackPanel>
-        <TextBlock Grid.Column="1" Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontSize="13" VerticalAlignment="Top" Margin="12,2,0,0" />
       </Grid>
     </DataTemplate>
   </Window.Resources>
-  <Window.Styles>
-    <Style Selector="Button.pick">
-      <Setter Property="Padding" Value="12,4" />
-      <Setter Property="MinWidth" Value="52" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-    </Style>
-    <Style Selector="Button.pick.on">
-      <Setter Property="Background" Value="#DBEAFE" />
-      <Setter Property="BorderBrush" Value="#3B82F6" />
-      <Setter Property="Foreground" Value="#1D4ED8" />
-    </Style>
-    <Style Selector="Button.link">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="Foreground" Value="#2563EB" />
-      <Setter Property="Padding" Value="4,2" />
-      <Setter Property="FontSize" Value="13" />
-    </Style>
-    <Style Selector="ToggleButton.session">
-      <Setter Property="Padding" Value="14,6" />
-      <Setter Property="MinWidth" Value="56" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-    </Style>
-  </Window.Styles>
-  <DockPanel Margin="20">
-    <!-- 連線狀態 -->
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,16">
-      <Ellipse x:Name="StateDot" Width="12" Height="12" Fill="#94A3B8" VerticalAlignment="Center" />
-      <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center">
-        <TextBlock x:Name="StateLabel" Text="連線中…" FontWeight="SemiBold" />
-        <TextBlock x:Name="DeviceLabel" Foreground="#64748B" FontSize="13" />
-      </StackPanel>
-      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="0,0,16,0" VerticalAlignment="Center"
-                  ToolTip.Tip="櫃檯：以收到通知為主（跳視窗、收到放大）。診間：以送出為主（表單在前、不跳視窗）。兩種都能送也能收。">
-        <TextBlock Text="這台是" VerticalAlignment="Center" Foreground="#475569" Margin="0,0,4,0" />
-        <ToggleButton x:Name="RoleFront" Classes="session" Content="櫃檯" />
-        <ToggleButton x:Name="RoleRoom" Classes="session" Content="診間" />
-      </StackPanel>
-      <CheckBox x:Name="PopupToggle" Grid.Column="3" Content="這台要跳通知" Margin="0,0,16,0" VerticalAlignment="Center"
-                ToolTip.Tip="打勾：收到通知會跳視窗、發聲音（櫃檯用）。不勾：不跳，但一樣記在「收到」那欄。" />
-      <Button x:Name="CopyExtPath" Grid.Column="4" Content="複製擴充功能路徑" Margin="0,0,8,0" />
-      <Button x:Name="AddPc" Grid.Column="5" Content="加入新電腦" Margin="0,0,8,0" />
-      <Button x:Name="CompactMode" Grid.Column="6" Classes="accent" Content="縮小"
-              ToolTip.Tip="換成釘在右上角的小視窗（精簡版），按「放大」回來" />
-    </Grid>
-
-    <!-- 時間線：日期＋診次，名單和紀錄一起跟著換 -->
-    <Border DockPanel.Dock="Top" Classes="card" Padding="12,8" Margin="0,0,0,12">
-      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
-        <Button x:Name="PrevDay" Content="◀" ToolTip.Tip="前一天" Padding="10,6" />
-        <CalendarDatePicker x:Name="TimelineDate" Grid.Column="1" Width="190" Margin="6,0" SelectedDateFormat="Custom" CustomDateFormatString="yyyy/M/d（ddd）" />
-        <Button x:Name="NextDay" Grid.Column="2" Content="▶" ToolTip.Tip="後一天" Padding="10,6" />
-        <Button x:Name="Today" Grid.Column="3" Content="今天" Margin="6,0,0,0" />
-        <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="4">
-          <TextBlock Text="診次" VerticalAlignment="Center" Foreground="#475569" Margin="0,0,8,0" />
-          <ToggleButton x:Name="SessionAll" Classes="session" Content="全部" />
-          <ToggleButton x:Name="SessionMorning" Classes="session" Content="早診" />
-          <ToggleButton x:Name="SessionAfternoon" Classes="session" Content="午診" />
-          <ToggleButton x:Name="SessionEvening" Classes="session" Content="晚診" />
-        </StackPanel>
-      </Grid>
-    </Border>
-
-    <Grid ColumnDefinitions="320,16,*">
-    <!-- 今天的掛號名單 -->
-    <Border Classes="card" Padding="12">
-      <DockPanel>
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-          <TextBlock x:Name="RosterHeader" Text="名單" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
-          <TextBlock x:Name="RosterUpdated" Grid.Column="1" Foreground="#94A3B8" FontSize="12" VerticalAlignment="Center" />
+  <Grid ColumnDefinitions="300,*">
+    <!-- 左欄：哪一天、哪個診次、那時候的名單。右邊的紀錄一起跟著換 -->
+    <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+      <DockPanel Margin="16,20,16,12">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Margin="4,0,0,18">
+          <Ellipse x:Name="StateDot" Width="10" Height="10" Fill="#94A3B8" VerticalAlignment="Top" Margin="0,6,0,0" />
+          <StackPanel Grid.Column="1" Margin="10,0,0,0">
+            <TextBlock x:Name="DeviceLabel" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="StateLabel" Classes="sub" Text="連線中…" TextWrapping="Wrap" />
+          </StackPanel>
         </Grid>
-        <ComboBox x:Name="DoctorFilter" DockPanel.Dock="Top" HorizontalAlignment="Stretch" Margin="0,0,0,6" />
-        <TextBox x:Name="RosterSearch" DockPanel.Dock="Top" Watermark="找姓名或病編" Margin="0,0,0,6" />
-        <TextBlock x:Name="RosterEmpty" DockPanel.Dock="Top" Foreground="#94A3B8" TextWrapping="Wrap" Margin="4,8" />
-        <ListBox x:Name="RosterList" Background="Transparent">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,8">
+          <Button x:Name="PrevDay" ToolTip.Tip="前一天" AutomationProperties.Name="前一天" Padding="8" Height="36"><Path Classes="icon" Data="{StaticResource IconPrev}" /></Button>
+          <CalendarDatePicker x:Name="TimelineDate" Grid.Column="1" HorizontalAlignment="Stretch" Height="36" Margin="6,0" SelectedDateFormat="Custom" CustomDateFormatString="M/d（ddd）" />
+          <Button x:Name="NextDay" Grid.Column="2" ToolTip.Tip="後一天" AutomationProperties.Name="後一天" Padding="8" Height="36"><Path Classes="icon" Data="{StaticResource IconNext}" /></Button>
+          <Button x:Name="Today" Grid.Column="3" Content="今天" Height="36" Margin="6,0,0,0" />
+        </Grid>
+        <Border DockPanel.Dock="Top" Classes="segments" Margin="0,0,0,18">
+          <UniformGrid Rows="1">
+            <ToggleButton x:Name="SessionAll" Classes="session" Content="全部" />
+            <ToggleButton x:Name="SessionMorning" Classes="session" Content="早診" />
+            <ToggleButton x:Name="SessionAfternoon" Classes="session" Content="午診" />
+            <ToggleButton x:Name="SessionEvening" Classes="session" Content="晚診" />
+          </UniformGrid>
+        </Border>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="4,0,4,8">
+          <TextBlock x:Name="RosterHeader" Classes="h2" Text="名單" />
+          <TextBlock x:Name="RosterUpdated" Grid.Column="1" Classes="sub" FontSize="12" VerticalAlignment="Center" />
+        </Grid>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,6,108" Margin="0,0,0,8">
+          <TextBox x:Name="RosterSearch" PlaceholderText="姓名或病編" />
+          <ComboBox x:Name="DoctorFilter" Grid.Column="2" HorizontalAlignment="Stretch" />
+        </Grid>
+        <TextBlock x:Name="RosterEmpty" DockPanel.Dock="Top" Classes="sub" TextWrapping="Wrap" Margin="4,8" />
+        <ListBox x:Name="RosterList" Classes="rows" Background="Transparent">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="core:RosterEntry">
-              <StackPanel Margin="0,2">
-                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                <TextBlock Text="{Binding Detail}" Foreground="#64748B" FontSize="12" />
-              </StackPanel>
+              <Grid ColumnDefinitions="52,*">
+                <TextBlock Text="{Binding TimeText}" Foreground="{StaticResource Ink2}" />
+                <StackPanel Grid.Column="1">
+                  <TextBlock Text="{Binding Name}" FontWeight="Bold" />
+                  <TextBlock Classes="sub" Text="{Binding SubText}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
       </DockPanel>
     </Border>
 
-    <DockPanel Grid.Column="2">
-    <!-- 輸入下次預約 -->
-    <Border DockPanel.Dock="Top" Classes="card">
-      <StackPanel Spacing="12">
-        <Grid ColumnDefinitions="Auto,*,Auto">
-          <TextBlock Classes="h1" Text="下次預約通知" VerticalAlignment="Center" />
-          <TextBlock x:Name="FormMessage" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16,0" />
-          <Button x:Name="FormToggle" Grid.Column="2" Content="▴ 收起" Padding="12,4" ToolTip.Tip="櫃檯不常送通知，可以收起來讓「收到」更大" />
-        </Grid>
-        <StackPanel x:Name="FormBody" Spacing="12">
-        <Grid ColumnDefinitions="2*,12,*">
-          <StackPanel>
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Classes="label" Text="病人姓名" />
-            </Grid>
+    <DockPanel Grid.Column="1" Margin="24,18,24,20">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="0,0,0,14">
+        <TextBlock Classes="h1" Text="下次預約通知" VerticalAlignment="Center" />
+        <TextBlock x:Name="FormMessage" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16,0" />
+        <Button x:Name="FormToggle" Grid.Column="2" Content="收起表單" Margin="0,0,8,0" ToolTip.Tip="不常送通知的電腦可以收起來，讓「收到」更大" />
+        <Button x:Name="SettingsButton" Grid.Column="3" Margin="0,0,8,0">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <Path Classes="icon" Data="{StaticResource IconSettings}" VerticalAlignment="Center" />
+            <TextBlock Text="設定" />
+          </StackPanel>
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight">
+              <StackPanel Width="270" Spacing="4" Margin="2">
+                <TextBlock Classes="sub" Text="這台是" Margin="10,4,0,2" />
+                <Border Classes="segments" Margin="8,0"
+                        ToolTip.Tip="櫃檯：以收到通知為主（跳視窗、收到放大）。診間：以送出為主（表單在前、不跳視窗）。兩種都能送也能收。">
+                  <UniformGrid Rows="1">
+                    <ToggleButton x:Name="RoleFront" Classes="session" Content="櫃檯" />
+                    <ToggleButton x:Name="RoleRoom" Classes="session" Content="診間" />
+                  </UniformGrid>
+                </Border>
+                <CheckBox x:Name="PopupToggle" Content="收到時跳出通知" Margin="10,6,0,4"
+                          ToolTip.Tip="打勾：收到通知會跳視窗、發聲音（櫃檯用）。不勾：不跳，但一樣記在「收到」那欄。" />
+                <Border Height="1" Background="{StaticResource Line}" Margin="8,2" />
+                <Button x:Name="MenuPicks" Classes="menu" Content="快捷鍵設定…" />
+                <Button x:Name="AddPc" Classes="menu" Content="加入新電腦或平板…" />
+                <Button x:Name="CopyExtPath" Classes="menu" Content="複製擴充功能路徑" />
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+        <Button x:Name="CompactMode" Grid.Column="4" Content="縮小"
+                ToolTip.Tip="換成釘在右上角的小視窗（精簡版），按「放大」回來" />
+      </Grid>
+
+      <!-- 輸入下次預約 -->
+      <Border x:Name="FormBody" DockPanel.Dock="Top" Classes="card" Margin="0,0,0,16">
+        <Grid ColumnDefinitions="76,*" RowDefinitions="Auto,14,Auto,14,Auto,14,Auto">
+          <TextBlock Classes="side" Text="病人" />
+          <Grid Grid.Column="1" ColumnDefinitions="*,10,170">
             <AutoCompleteBox x:Name="PatientName" MaxLength="50" MinimumPrefixLength="1" FilterMode="Custom" MaxDropDownHeight="320"
-                             Watermark="打字搜尋今天的掛號名單（姓名或病編）">
+                             PlaceholderText="點左邊名單，或打姓名、病編">
               <AutoCompleteBox.ItemTemplate>
                 <DataTemplate x:DataType="core:RosterPatient">
                   <StackPanel Margin="0,2">
-                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding Detail}" Foreground="#64748B" FontSize="12" />
+                    <TextBlock Text="{Binding Name}" FontWeight="Bold" />
+                    <TextBlock Classes="sub" Text="{Binding Detail}" />
                   </StackPanel>
                 </DataTemplate>
               </AutoCompleteBox.ItemTemplate>
             </AutoCompleteBox>
-          </StackPanel>
-          <StackPanel Grid.Column="2">
-            <TextBlock Classes="label" Text="病編（選填）" />
-            <TextBox x:Name="RecordNo" MaxLength="20" />
-          </StackPanel>
-        </Grid>
-        <Grid ColumnDefinitions="2*,12,*">
-          <StackPanel Spacing="6">
-            <Grid ColumnDefinitions="Auto,*,Auto">
-              <TextBlock Classes="label" Text="下次預約" VerticalAlignment="Center" Margin="0,0,12,0" />
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
-                <RadioButton x:Name="ModeDate" GroupName="when" Content="指定日期" IsChecked="True" />
-                <RadioButton x:Name="ModeAfter" GroupName="when" Content="幾週／幾個月後" />
-              </StackPanel>
-              <Button x:Name="EditPicks" Grid.Column="2" Content="⚙ 快捷鍵設定" Padding="10,4" FontSize="13"
-                      ToolTip.Tip="改「幾週後」、「時長」和「內容」的快捷按鈕，只影響這台電腦" />
-            </Grid>
-            <WrapPanel x:Name="AfterPicksBar" ItemSpacing="6" LineSpacing="6" />
-            <Panel>
-              <CalendarDatePicker x:Name="NextDate" HorizontalAlignment="Stretch" SelectedDateFormat="Custom" CustomDateFormatString="yyyy/M/d（ddd）" />
-              <StackPanel x:Name="AfterPanel" Spacing="4" IsVisible="False">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <NumericUpDown x:Name="AfterAmount" Minimum="1" Maximum="104" Value="1" Increment="1" FormatString="0" Width="110" />
-                  <TextBlock Text="到" VerticalAlignment="Center" />
-                  <NumericUpDown x:Name="AfterAmountTo" Minimum="1" Maximum="104" Increment="1" FormatString="0" Width="110"
-                                 ToolTip.Tip="要給區段（例如 4 到 6 週）才填；空白就是剛好那天" />
-                  <ComboBox x:Name="AfterUnitBox" SelectedIndex="0" Width="90">
-                    <ComboBoxItem Content="週" />
-                    <ComboBoxItem Content="個月" />
-                  </ComboBox>
-                  <TextBlock Text="後" VerticalAlignment="Center" />
-                </StackPanel>
-                <TextBlock x:Name="AfterDate" Foreground="#64748B" />
-              </StackPanel>
-            </Panel>
-          </StackPanel>
-          <StackPanel Grid.Column="2" Spacing="6">
-            <TextBlock Classes="label" Text="時長（分鐘，選填）" />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <NumericUpDown x:Name="Duration" Minimum="1" Maximum="480" Increment="5" FormatString="0" Width="150"
-                             PlaceholderText="自己填" ToolTip.Tip="直接打分鐘數，或按下面的快捷鍵；空白就是不指定" />
-              <TextBlock Text="分鐘" VerticalAlignment="Center" />
-            </StackPanel>
-            <WrapPanel x:Name="DurationPicksBar" ItemSpacing="6" LineSpacing="6" />
-          </StackPanel>
-        </Grid>
-        <StackPanel>
-          <TextBlock Classes="label" Text="內容（選填）" />
-          <WrapPanel x:Name="NotePicksBar" ItemSpacing="6" LineSpacing="6" Margin="0,0,0,6" />
-          <TextBox x:Name="Note" PlaceholderText="例如：洗牙、拆線、看報告" AcceptsReturn="True" TextWrapping="Wrap" Height="64" MaxLength="500" />
-        </StackPanel>
-        <Button x:Name="Send" Classes="accent" Content="送出通知" Padding="24,10" IsDefault="True" HorizontalAlignment="Right" />
-        </StackPanel>
-      </StackPanel>
-    </Border>
+            <TextBox x:Name="RecordNo" Grid.Column="2" MaxLength="20" PlaceholderText="病編（選填）" />
+          </Grid>
 
-    <!-- 紀錄：時間線那一天、那個診次送出和收到的 -->
-    <Grid x:Name="HistoryGrid" ColumnDefinitions="*,12,*" Margin="0,12,0,0">
-      <Border x:Name="SentCard" Classes="card" Padding="8">
-        <DockPanel>
-          <TextBlock x:Name="SentHeader" DockPanel.Dock="Top" Text="送出" FontWeight="SemiBold" Foreground="#15803D" Margin="8,4" />
-          <TextBlock x:Name="SentEmpty" DockPanel.Dock="Top" Text="沒有送出紀錄" Foreground="#94A3B8" Margin="8,4" />
-          <ListBox x:Name="Sent" Background="Transparent" ItemTemplate="{StaticResource HistoryRowTemplate}" />
-        </DockPanel>
+          <TextBlock Grid.Row="2" Classes="side" Text="下次預約" />
+          <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="10">
+              <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <WrapPanel x:Name="AfterPicksBar" ItemSpacing="8" LineSpacing="8" />
+                <RadioButton x:Name="ModeDate" GroupName="when" Classes="pick" Content="選日期" IsChecked="True" />
+                <RadioButton x:Name="ModeCustom" GroupName="when" Classes="pick" Content="自己填" ToolTip.Tip="自己填幾週或幾個月後" />
+              </WrapPanel>
+              <Panel MinHeight="34">
+                <CalendarDatePicker x:Name="NextDate" Width="220" HorizontalAlignment="Left" SelectedDateFormat="Custom" CustomDateFormatString="yyyy/M/d（ddd）" />
+                <WrapPanel x:Name="AfterPanel" ItemSpacing="8" LineSpacing="6" IsVisible="False">
+                  <StackPanel x:Name="CustomPanel" Orientation="Horizontal" Spacing="8">
+                    <NumericUpDown x:Name="AfterAmount" Minimum="1" Maximum="104" Value="1" Increment="1" FormatString="0" Width="64" ShowButtonSpinner="False" />
+                    <TextBlock Text="到" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="AfterAmountTo" Minimum="1" Maximum="104" Increment="1" FormatString="0" Width="64" ShowButtonSpinner="False"
+                                   ToolTip.Tip="要給區段（例如 4 到 6 週）才填；空白就是剛好那天" />
+                    <ComboBox x:Name="AfterUnitBox" SelectedIndex="0" Width="84">
+                      <ComboBoxItem Content="週" />
+                      <ComboBoxItem Content="個月" />
+                    </ComboBox>
+                    <TextBlock Text="後" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <TextBlock x:Name="AfterDate" Foreground="{StaticResource BrandDark}" FontWeight="Bold" VerticalAlignment="Center" Margin="0,8,0,0" />
+                </WrapPanel>
+              </Panel>
+            </StackPanel>
+            <Button x:Name="EditPicks" Grid.Column="1" Classes="link" Content="快捷鍵設定" VerticalAlignment="Top" Margin="8,2,0,0"
+                    ToolTip.Tip="改「幾週後」、「時長」和「內容」的快捷按鈕，只影響這台電腦" />
+          </Grid>
+
+          <TextBlock Grid.Row="4" Classes="side" Text="時長" />
+          <WrapPanel Grid.Row="4" Grid.Column="1" ItemSpacing="8" LineSpacing="8">
+            <WrapPanel x:Name="DurationPicksBar" ItemSpacing="8" LineSpacing="8" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <NumericUpDown x:Name="Duration" Minimum="1" Maximum="480" Increment="5" FormatString="0" Width="86" ShowButtonSpinner="False"
+                             PlaceholderText="自己填" ToolTip.Tip="直接打分鐘數，或按旁邊的快捷鍵；空白就是不指定" />
+              <TextBlock Text="分鐘" Foreground="{StaticResource Ink2}" VerticalAlignment="Center" />
+            </StackPanel>
+          </WrapPanel>
+
+          <TextBlock Grid.Row="6" Classes="side" Text="內容" />
+          <StackPanel Grid.Row="6" Grid.Column="1" Spacing="10">
+            <WrapPanel x:Name="NotePicksBar" ItemSpacing="8" LineSpacing="8" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBox x:Name="Note" PlaceholderText="其他交代（選填）" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="96" MaxLength="500" VerticalContentAlignment="Center" />
+              <Button x:Name="Send" Grid.Column="1" Classes="accent" Content="送出通知" FontSize="16" Padding="32,0" Height="40" VerticalContentAlignment="Center" Margin="12,0,0,0" IsDefault="True" VerticalAlignment="Bottom" />
+            </Grid>
+          </StackPanel>
+        </Grid>
       </Border>
-      <Border x:Name="ReceivedCard" Grid.Column="2" Classes="card" Padding="8">
-        <DockPanel>
-          <TextBlock x:Name="ReceivedHeader" DockPanel.Dock="Top" Text="收到" FontWeight="SemiBold" Foreground="#1D4ED8" Margin="8,4" />
-          <TextBlock x:Name="ReceivedEmpty" DockPanel.Dock="Top" Text="沒有收到紀錄" Foreground="#94A3B8" Margin="8,4" />
-          <ListBox x:Name="Received" Background="Transparent" ItemTemplate="{StaticResource HistoryRowTemplate}" />
-        </DockPanel>
-      </Border>
-    </Grid>
+
+      <!-- 紀錄：左欄選的那一天、那個診次送出和收到的 -->
+      <Grid x:Name="HistoryGrid" ColumnDefinitions="*,16,*">
+        <Border x:Name="SentCard" Classes="card" Padding="12,14,12,8">
+          <DockPanel>
+            <TextBlock x:Name="SentHeader" DockPanel.Dock="Top" Classes="h2" Text="送出" Margin="8,0,8,6" />
+            <TextBlock x:Name="SentEmpty" DockPanel.Dock="Top" Classes="sub" Text="還沒有送出的通知" Margin="8,2" />
+            <ListBox x:Name="Sent" Classes="rows" Background="Transparent" ItemTemplate="{StaticResource HistoryRowTemplate}" />
+          </DockPanel>
+        </Border>
+        <Border x:Name="ReceivedCard" Grid.Column="2" Classes="card" Padding="12,14,12,8">
+          <DockPanel>
+            <TextBlock x:Name="ReceivedHeader" DockPanel.Dock="Top" Classes="h2" Text="收到" Margin="8,0,8,6" />
+            <TextBlock x:Name="ReceivedEmpty" DockPanel.Dock="Top" Classes="sub" Text="還沒有收到的通知" Margin="8,2" />
+            <ListBox x:Name="Received" Classes="rows" Background="Transparent" ItemTemplate="{StaticResource HistoryRowTemplate}" />
+          </DockPanel>
+        </Border>
+      </Grid>
     </DockPanel>
-    </Grid>
-  </DockPanel>
+  </Grid>
 </Window>

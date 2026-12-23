@@ -2,25 +2,25 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="SyncForMoen.App.QuickPicksWindow"
         Title="快捷鍵設定" Width="460" SizeToContent="Height" CanResize="False"
-        WindowStartupLocation="CenterOwner" Icon="/Assets/icon.ico" Background="#F8FAFC">
-  <StackPanel Margin="24" Spacing="12">
+        WindowStartupLocation="CenterOwner" Icon="/Assets/icon.ico" Background="White">
+  <StackPanel Margin="28,24" Spacing="18">
     <TextBlock Classes="h1" Text="快捷鍵設定" />
-    <TextBlock TextWrapping="Wrap" Foreground="#475569"
+    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Ink2}"
                Text="用逗號隔開。只改這台電腦，其他電腦不受影響。" />
     <StackPanel>
       <TextBlock Classes="label" Text="下次預約（幾週／幾個月後）" />
       <TextBox x:Name="AfterText" />
-      <TextBlock Foreground="#94A3B8" FontSize="12" Margin="0,4,0,0" Text="例如：1-4週, 4-6週, 3個月, 6個月" />
+      <TextBlock Classes="sub" Margin="0,6,0,0" TextWrapping="Wrap" Text="例如：1-4週, 4-6週, 3個月, 6個月" />
     </StackPanel>
     <StackPanel>
       <TextBlock Classes="label" Text="時長（分鐘）" />
       <TextBox x:Name="DurationText" />
-      <TextBlock Foreground="#94A3B8" FontSize="12" Margin="0,4,0,0" Text="例如：15, 30, 60" />
+      <TextBlock Classes="sub" Margin="0,6,0,0" TextWrapping="Wrap" Text="例如：15, 30, 60" />
     </StackPanel>
     <StackPanel>
       <TextBlock Classes="label" Text="內容快捷詞" />
       <TextBox x:Name="NoteText" />
-      <TextBlock Foreground="#94A3B8" FontSize="12" Margin="0,4,0,0" Text="例如：洗牙, 拆線, 看報告（按一下加進內容，再按一下拿掉）" />
+      <TextBlock Classes="sub" Margin="0,6,0,0" TextWrapping="Wrap" Text="例如：洗牙, 拆線, 看報告（按一下加進內容，再按一下拿掉）" />
     </StackPanel>
     <TextBlock x:Name="Error" Classes="error" IsVisible="False" />
     <Grid ColumnDefinitions="Auto,*,Auto,Auto">

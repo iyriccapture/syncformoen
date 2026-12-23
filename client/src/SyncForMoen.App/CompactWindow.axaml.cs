@@ -145,11 +145,11 @@ public partial class CompactWindow : Window
     public void ShowState(ConnectionState s)
     {
         _state = s;
-        StateDot.Fill = new SolidColorBrush(Color.Parse(s == ConnectionState.Connected ? "#16A34A" : s == ConnectionState.Connecting ? "#F59E0B" : "#94A3B8"));
+        StateDot.Fill = Palette.Dot(s);
         ToolTip.SetTip(StateDot, MainWindow.StateText(s));
     }
 
-    public void ShowProblem(string message) => Say(message, Brushes.Firebrick);
+    public void ShowProblem(string message) => Say(message, Palette.Bad);
 
     private RosterPatient? _picked;
 
@@ -169,7 +169,7 @@ public partial class CompactWindow : Window
             .Where(e => q.Length == 0 || Roster.Fold(e.Patient.Name).Contains(q, StringComparison.Ordinal) || Roster.Fold(e.Patient.RecordNo).Contains(q, StringComparison.Ordinal))
             .ToList();
         RosterList.ItemsSource = shown;
-        RosterHeader.Text = $"{(session is { } x ? x.Text() : "今天")}名單（{shown.Count}）";
+        RosterHeader.Text = $"{(session is { } x ? x.Text() : "今天")}名單 {shown.Count}";
         RosterEmpty.Text = all.Count == 0 ? "還沒收到今天的掛號名單" : shown.Count == 0 ? "這個診次沒有人" : "";
         RosterEmpty.IsVisible = RosterEmpty.Text.Length > 0;
     }
@@ -258,7 +258,7 @@ public partial class CompactWindow : Window
             _after = null;
             Duration.Value = null;
             MarkPicks();
-            Say(_state == ConnectionState.Connected ? $"已送出 {notice.PatientName}" : $"已存下 {notice.PatientName}，連線恢復後自動送出", Brushes.SeaGreen);
+            Say(_state == ConnectionState.Connected ? $"已送出 {notice.PatientName}" : $"已存下 {notice.PatientName}，連線恢復後自動送出", Palette.Ok);
             Sent?.Invoke();
             PatientName.Focus();
         }
