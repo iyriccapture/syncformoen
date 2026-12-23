@@ -293,6 +293,9 @@ body.compact .picks { gap: 6px; }
 body.compact .picks button { min-height: 38px; padding: 4px 12px; font-size: 15px; }
 body.compact #noticeForm input, body.compact #noticeForm textarea, body.compact #noticeForm select { min-height: 42px; padding: 7px 10px; }
 body.compact .minutes input { width: 76px; }
+body.compact .after { gap: 6px; }
+body.compact .after input { flex: 1; width: 0; }
+body.compact .after select { width: 88px; }
 body.compact .note-row { gap: 8px; }
 body.compact .note-row .big { min-height: 42px; padding: 7px 18px; font-size: 16px; }
 body.compact .roster-head h2 { font-size: 15px; }
