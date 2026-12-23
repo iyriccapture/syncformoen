@@ -96,6 +96,29 @@ export const MAX_NOTE = 500;
 export const MAX_DURATION = 480;
 export const maxAfter = (unit) => (unit === "week" ? 104 : 36);
 
+/** 名單上按「寫卡」的通知：type 是 "card"，種類一樣是 appt，舊版電腦會照一般通知跳出來。 */
+export const TYPE_CARD = "card";
+export const CARD_TEXT = "可以寫卡了";
+export const isCard = (n) => n.type === TYPE_CARD;
+
+export function cardNotice(patient, senderName, now = new Date()) {
+  return {
+    type: TYPE_CARD,
+    patientName: patient.name,
+    recordNo: patient.recordNo || null,
+    nextDate: isoDate(now), // 必填欄位，給舊版看的；新版不顯示
+    note: CARD_TEXT,
+    senderName,
+    createdAt: localIsoTimestamp(now),
+  };
+}
+
+/** 畫面上要另外顯示的內容；寫卡通知的內容已經在 whenText 裡，不重複。 */
+export const extraNote = (n) => (isCard(n) ? null : n.note);
+
+/** 今天通知過寫卡的病人：有病編就認病編，沒有才認姓名（同 CardNotices.cs）。 */
+export const cardKey = (name, recordNo) => (recordNo ? "no:" + fold(recordNo) : "name:" + fold(name));
+
 /** 回傳錯誤訊息（中文），沒問題回 null。 */
 export function validateNotice(n) {
   if (!n.patientName || !n.patientName.trim()) return "請填病人姓名";
@@ -117,7 +140,7 @@ export function validateNotice(n) {
 /** 去掉空的欄位，和電腦端一樣（空值不寫進 JSON）。 */
 export function noticeToBytes(n) {
   const o = {};
-  for (const k of ["patientName", "recordNo", "nextDate", "nextDateTo", "after", "durationMinutes", "note", "senderName", "createdAt"]) {
+  for (const k of ["type", "patientName", "recordNo", "nextDate", "nextDateTo", "after", "durationMinutes", "note", "senderName", "createdAt"]) {
     if (n[k] !== undefined && n[k] !== null && n[k] !== "") o[k] = n[k];
   }
   return enc.encode(JSON.stringify(o));
@@ -139,6 +162,7 @@ export function noticeFromBytes(bytes) {
     senderName: String(lower.sendername ?? ""),
     createdAt: String(lower.createdat ?? ""),
   };
+  if (lower.type != null) n.type = String(lower.type);
   if (lower.after && typeof lower.after === "object") {
     const a = {};
     for (const [k, v] of Object.entries(lower.after)) a[k.toLowerCase()] = v;
@@ -297,6 +321,7 @@ export function dateText(iso, short = false) {
 }
 
 export function whenText(n, short = false) {
+  if (isCard(n)) return CARD_TEXT;
   const date = dateText(n.nextDate, short) + (n.nextDateTo ? "～" + dateText(n.nextDateTo, short) : "");
   return n.after ? `${afterText(n.after)}・${date}` : date;
 }

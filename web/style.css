@@ -116,7 +116,7 @@ button.with-icon { display: inline-flex; align-items: center; gap: 8px; }
 .advanced label { margin-top: 8px; }
 
 /* ---- 主畫面：左欄（日期、診次、名單）＋右邊（表單、紀錄） ---- */
-.app { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; }
+.app { display: grid; grid-template-columns: 352px minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; }
 .side {
   background: var(--surface); border-right: 1px solid var(--line); padding: 20px 16px 0;
   display: flex; flex-direction: column; gap: 18px;
@@ -144,6 +144,14 @@ button.with-icon { display: inline-flex; align-items: center; gap: 8px; }
 .roster-list { overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; min-height: 0; padding-bottom: 12px; }
 .roster-list li { display: flex; gap: 12px; padding: 9px 8px; border-radius: 10px; cursor: pointer; }
 .roster-list li:active { background: var(--brand-soft); }
+/* 每一行的「寫卡」；通知過的變成綠字「已通知」 */
+.card-button { flex: none; align-self: center; min-width: 62px; min-height: 42px; padding: 4px 8px; border-radius: 21px; font-size: 15px; color: var(--brand-dark); }
+.card-button.done { border-color: transparent; background: none; color: var(--ok); }
+.toast {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 40;
+  width: max-content; max-width: calc(100vw - 32px); padding: 12px 20px; border-radius: 12px; background: var(--ink); color: #fff; box-shadow: var(--shadow-lg);
+}
+.toast.bad { background: var(--bad); }
 .time { flex: none; width: 44px; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .title { font-weight: 700; }
@@ -215,6 +223,7 @@ button.with-icon { display: inline-flex; align-items: center; gap: 8px; }
 .popup-header .more { color: var(--brand-dark); font-weight: 700; }
 .popup-patient { font-size: 34px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
 .popup-when { font-size: 21px; font-weight: 700; color: var(--brand-dark); }
+.popup-when.card-ready { color: var(--ok); }
 .popup-detail { font-size: 17px; overflow-wrap: anywhere; }
 .popup-foot { margin-top: 14px; }
 .popup-foot button { width: 100%; min-height: 54px; font-size: 18px; }
@@ -223,7 +232,7 @@ button.with-icon { display: inline-flex; align-items: center; gap: 8px; }
 
 /* ---- 直立的平板：左欄窄一點 ---- */
 @media (max-width: 1000px) {
-  .app { grid-template-columns: 268px minmax(0, 1fr); }
+  .app { grid-template-columns: 312px minmax(0, 1fr); }
   .day .icon { width: 36px; }
   .day input { padding: 9px 8px; }
   .roster-list .sub { font-size: 13px; }
@@ -300,7 +309,7 @@ body.compact .note-row { gap: 8px; }
 body.compact .note-row .big { min-height: 42px; padding: 7px 18px; font-size: 16px; }
 body.compact .roster-head h2 { font-size: 15px; }
 body.compact .roster-list { max-height: 260px; padding: 0; }
-body.compact .roster-list li { padding: 7px 4px; }
+body.compact .roster-list li { padding: 4px; align-items: center; }
 body.compact .roster-list .body { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; }
 body.compact .roster-list .title { flex: none; }
 body.compact .roster-list .sub { overflow: hidden; text-overflow: ellipsis; }
